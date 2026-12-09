@@ -66,9 +66,19 @@ next build && next start -p 3000 -H 0.0.0.0   # 改代码后必须重新 build
 - 移动端已做适配：≤860px 时顶部导航收起、改用底部固定 5 项导航条，梯度表 / 任务板 / 两栏布局全部转单列。
 - 手机端截图可复跑：`node scripts/mobile-shot.mjs /plan out.png 390 844`（需先用 `--remote-debugging-port=9333` 开一个无头浏览器）。
 
-### 公网访问（临时隧道）
+### 正式部署（已上线，电脑关机也能开）
 
-需要手机在 4G 或别人家 WiFi 下也能打开时，用隧道把本机 3000 端口暴露出去。双击 `启动公网访问.cmd`，或手动执行：
+- **地址：https://kaoyan-assistant.netlify.app**
+- 结构：Netlify（Next.js，`netlify.toml` + `@netlify/plugin-nextjs`）+ Neon（新加坡，Postgres 18 + pgvector，18 张表）。
+- 代码仓库：`https://github.com/chentianrui666/kaoyan-assistant`（public，`master`）。**push 到 master 即自动重新构建**。
+- 环境变量只有一条 `DATABASE_URL`（Neon 直连串，去掉 `-pooler` 与 `channel_binding`）；`REDIS_URL` 不配，首页显示「未启用」。
+- 站点可见性必须是 `Public`：Netlify 新项目默认 Private，未改之前所有请求 401 跳 `app.netlify.com/edge-access`。路径 `Project configuration → General → Visitor access → Edit visibility → Public`。
+- 免费档会注入 `iframe#nl-badge-frame`（Powered by Netlify），手机端压住底部导航的「我的计划」，已在 `app/globals.css` 用 `display:none` 兜底；官方开关在 `Project configuration → General → Powered by Netlify badge`（免费档常被锁）。
+- 云端种子数据在 Neon，**改 `prisma/seed.ts` 后必须重跑 `npm run db:seed`**，只 push 代码不会改数据。
+
+### 公网访问（临时隧道，备用）
+
+本机演示时用隧道把 3000 端口暴露出去。双击 `启动公网访问.cmd`，或手动执行：
 
 ```bash
 node scripts/tunnel.mjs 3000

@@ -7,7 +7,8 @@ const BASE = process.env.SHOT_BASE || "http://127.0.0.1:3000";
 const width = Number(w);
 const height = Number(h);
 
-const list = await fetch("http://127.0.0.1:9333/json").then((r) => r.json());
+const PORT = process.env.CDP_PORT || "9333";
+const list = await fetch(`http://127.0.0.1:${PORT}/json`).then((r) => r.json());
 const page = list.find((t) => t.type === "page");
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((resolve) => ws.addEventListener("open", resolve));
