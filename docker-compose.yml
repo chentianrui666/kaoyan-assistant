@@ -1,0 +1,55 @@
+# 项目名必须显式指定：目录名是中文，Compose 无法自动推导
+name: kaoyan-assistant
+
+# ============================================================================
+# 考研助手 Agent · 本地开发环境
+# 用法（在项目根目录）：
+#   docker compose up -d        启动
+#   docker compose ps           看状态，两个都应是 healthy
+#   docker compose logs -f db   看数据库日志
+#   docker compose down         停止（数据保留）
+#   docker compose down -v      停止并清空数据（重来一次用这个）
+# ============================================================================
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: kaoyan-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kaoyan
+      POSTGRES_PASSWORD: kaoyan_dev_pwd
+      POSTGRES_DB: kaoyan
+      # 中文排序与编码，避免资料库里出现乱码
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # 挂载目录而不是单个文件：Windows 下单文件挂载会被当成目录。
+      # 首次启动时自动执行 prisma/initdb/00-extensions.sql 建扩展。
+      - ./prisma/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kaoyan -d kaoyan"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    container_name: kaoyan-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  pgdata:
+  redisdata:

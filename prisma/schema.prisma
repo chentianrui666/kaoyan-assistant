@@ -1,0 +1,445 @@
+// ============================================================================
+// 考研助手 Agent · 数据模型 v1.0
+// ----------------------------------------------------------------------------
+// 设计原则（改表前必读）：
+//   1. 表按「记录链」建，不按「考研」建。
+//      链条：Goal(目标) → PlanItem(路径) → Task(动作) → TaskLog(进度)
+//            → Deliverable(交付物) → Evidence(对方确认) → ExperienceCard(经历卡)
+//      界面今天只看考研，但院系版、竞赛版、实习版都复用同一条链。
+//   2. 判断与措辞分离。凡带 "rule" / "basis" / "gapScore" 的字段都由代码算，
+//      模型产出的内容只落在 AgentMessage.content、PlanItem.gapReason 这类文本字段。
+//   3. 可降级。isRuleOnly / AgentMessage.degraded 记录本次结果是否走了兜底路径，
+//      降级数据必须能被识别，不能和模型产出混在一起。
+//   4. 可交接。字段一律英文 + @map 转 snake_case，注释写中文语义。
+//
+// 表分两档：
+//   [MVP-1] 12/14 前必须建好并跑通   —— 14 张
+//   [Phase2] 建表但不填数据，别花时间 —— 3 张
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// 枚举
+// ---------------------------------------------------------------------------
+
+/// 任务类型。决定首页状态卡显示哪个按钮，也决定 ExperienceCard 的分组。
+enum TaskKind {
+  GPA         // 绩点：刷分、重修、选课
+  COMPETITION // 竞赛：数模、大创、蓝桥
+  RESEARCH    // 科研：进组、文献、实验
+  INTERNSHIP  // 实习：投递、面试、入职
+  MATERIAL    // 资料：真题、专业课、英语
+}
+
+enum TaskStatus {
+  TODO
+  DOING
+  DONE
+  SKIPPED
+}
+
+/// 梯度档位。REACH=冲 / MATCH=稳 / SAFE=保。
+/// 由规则层按 gapScore 分档，模型不得改写档位。
+enum PlanTier {
+  REACH
+  MATCH
+  SAFE
+}
+
+enum GoalStatus {
+  DRAFT     // 对话中，尚未确认
+  CONFIRMED // 已确认，可生成任务
+  ARCHIVED
+}
+
+/// 学位类型。学术型硕士 / 专业型硕士。分数线口径不同，必须分开存。
+enum DegreeType {
+  ACADEMIC
+  PROFESSIONAL
+}
+
+enum ResourceKind {
+  COMPETITION // 赛事
+  RESEARCH    // 科研（课题组招募、开放课题）
+  INTERNSHIP  // 实习
+}
+
+/// 对话阶段。决定 Agent 的 system prompt 与可调用的工具集。
+enum AgentStage {
+  ORIENTATION // 定方向：问年级/专业/绩点/地区，产出梯度表
+  QA          // 资料库问答
+  PLANNING    // 把梯度表拆成任务
+}
+
+/// 谁在确认。这是「证据」的可信度来源，也是最容易造假的一环。
+enum ConfirmerRole {
+  MENTOR     // 导师 / 课题组老师
+  TEACHER    // 任课老师 / 辅导员
+  ENTERPRISE // 企业 HR / 直属上级
+  ORGANIZER  // 赛事组委会
+}
+
+// ---------------------------------------------------------------------------
+// 一、学生与目标
+// ---------------------------------------------------------------------------
+
+/// [MVP-1] 学生。MVP 不做账号体系：前端生成 UUID 存 localStorage，
+/// 通过 x-session-token 头带上，服务端查不到就自动建一条。
+/// Phase 2 接入学校统一身份后，把 token 换成学号映射即可，表结构不变。
+model Student {
+  id        String   @id @default(cuid())
+  token     String   @unique @map("session_token")
+  nickname  String
+  school    String?
+  majorCode String?  @map("major_code") // 教育部专业代码，如 0812
+  majorName String?  @map("major_name")
+  grade     Int?     // 入学年份，如 2024
+  gpa       Float?   // 4.0 制，当前最新
+  gpaRank   String?  @map("gpa_rank") // "12/56"
+  region    String?  // 常驻地区，用于筛本地赛事与实习
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  goals    Goal[]
+  tasks    Task[]
+  sessions AgentSession[]
+  cards    ExperienceCard[]
+  gpas     SemesterGpa[]
+
+  @@map("students")
+}
+
+/// [Phase2] 分学期绩点。全生命周期管理需要，但 MVP 只记当前值就够。
+model SemesterGpa {
+  id          String   @id @default(cuid())
+  studentId   String   @map("student_id")
+  term        String   // "2025-2026-1"
+  gpa         Float
+  rank        String?
+  creditTotal Float?   @map("credit_total")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, term])
+  @@map("semester_gpas")
+}
+
+/// [MVP-1] 考研目标。一个学生可以有多条（换方向、换年份），但同一时间只有一条 DRAFT/CONFIRMED。
+model Goal {
+  id         String     @id @default(cuid())
+  studentId  String     @map("student_id")
+  majorCode  String     @map("major_code")
+  majorName  String     @map("major_name")
+  degreeType DegreeType @default(ACADEMIC) @map("degree_type")
+  examYear   Int        @map("exam_year") // 2028 表示 2027 年 12 月考
+  regions    String[]   // ["南京","上海"]
+  estScore   Int?       @map("est_score") // 学生自评初试分，规则层用它算 gap
+  status     GoalStatus @default(DRAFT)
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+
+  student   Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  planItems PlanItem[]
+  tasks     Task[]
+  sessions  AgentSession[]
+
+  @@index([studentId, status])
+  @@map("goals")
+}
+
+/// [MVP-1] 梯度表条目 —— 一次「冲/稳/保」输出的落库结果。
+/// gapReason 是模型写的，其余全部由规则层算；basis 存计算当时的输入快照，
+/// 保证三个月后回头能复现「当时为什么这样判断」。
+model PlanItem {
+  id         String   @id @default(cuid())
+  goalId     String   @map("goal_id")
+  schoolCode String   @map("school_code") // 院校代码，如 10288
+  schoolName String   @map("school_name")
+  majorName  String   @map("major_name")
+  tier       PlanTier
+  retestLine Int?     @map("retest_line") // 近三年最高复试线
+  admitRatio Float?   @map("admit_ratio") // 报录比 = 报考/录取
+  gapScore   Int?     @map("gap_score") // estScore - retestLine
+  gapReason  String?  @db.Text @map("gap_reason") // 模型措辞：差在哪一项
+  basis      Json?    // 规则层输入快照 {gpa, estScore, year, sourceIds[]}
+  sourceRefs String[] @map("source_refs") // 数据来源 URL，前端「看来源」用
+  isRuleOnly Boolean  @default(false) @map("is_rule_only") // true = 降级路径产出
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  goal  Goal   @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  tasks Task[]
+
+  @@index([goalId, tier])
+  @@map("plan_items")
+}
+
+/// [MVP-1] 院校专业基准库。这是整个产品的数据地基，
+/// 手工灌 20 所 × 3 年就够演示；sourceUrl 必填，答辩时老师第一个问这个。
+model Benchmark {
+  id         String  @id @default(cuid())
+  schoolCode String  @map("school_code")
+  schoolName String  @map("school_name")
+  majorCode  String  @map("major_code")
+  majorName  String  @map("major_name")
+  degreeType DegreeType @default(ACADEMIC) @map("degree_type")
+  year       Int     // 招生年份，如 2026
+  retestLine Int?    @map("retest_line") // 复试基本线
+  admitMin   Int?    @map("admit_min") // 实际录取最低分
+  admitMax   Int?    @map("admit_max")
+  applicants Int?    // 报考人数
+  admits     Int?    // 录取人数
+  sourceUrl  String  @map("source_url")
+  verifiedAt DateTime? @map("verified_at") // 人工核对日期，未核对为 null
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@unique([schoolCode, majorCode, degreeType, year])
+  @@index([majorCode, year])
+  @@map("benchmarks")
+}
+
+// ---------------------------------------------------------------------------
+// 二、任务与记录链
+// ---------------------------------------------------------------------------
+
+/// [MVP-1] 任务。planItemId 为空表示学生自建任务（如「背单词」）。
+model Task {
+  id          String     @id @default(cuid())
+  studentId   String     @map("student_id")
+  goalId      String?    @map("goal_id")
+  planItemId  String?    @map("plan_item_id")
+  title       String
+  detail      String?    @db.Text
+  kind        TaskKind
+  priority    Int        @default(2) // 1 高 / 2 中 / 3 低
+  dueDate     DateTime?  @map("due_date")
+  status      TaskStatus @default(TODO)
+  completedAt DateTime?  @map("completed_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  student     Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  goal        Goal?         @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  planItem    PlanItem?     @relation(fields: [planItemId], references: [id], onDelete: SetNull)
+  logs        TaskLog[]
+  deliverables Deliverable[]
+
+  @@index([studentId, status, dueDate])
+  @@map("tasks")
+}
+
+/// [MVP-1] 进度留痕。只追加，不更新不删除 —— 这是「可审计」的最小实现。
+model TaskLog {
+  id       String   @id @default(cuid())
+  taskId   String   @map("task_id")
+  note     String   @db.Text
+  minutes  Int?     // 本次投入分钟数
+  loggedAt DateTime @default(now()) @map("logged_at")
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, loggedAt])
+  @@map("task_logs")
+}
+
+/// [MVP-1] 交付物。任务「做完」和任务「留下东西」是两件事，
+/// 只有挂上交付物的任务才允许进入 ExperienceCard。
+model Deliverable {
+  id          String   @id @default(cuid())
+  taskId      String   @map("task_id")
+  kind        String   // 报告/证书/代码/论文/截图
+  title       String
+  fileUrl     String?  @map("file_url") // MVP：本地 /public/uploads，Phase2 换对象存储
+  submittedAt DateTime @default(now()) @map("submitted_at")
+
+  task      Task       @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  evidences Evidence[]
+
+  @@index([taskId])
+  @@map("deliverables")
+}
+
+/// [MVP-1] 对方确认 —— 整个产品最不可替代的一环。
+/// 计划书 2.3「六条规则」里至少三条落在这张表的写入约束上：
+/// 确认人必须独立于学生、确认时间必须晚于提交时间、同一交付物同一人只能确认一次。
+model Evidence {
+  id              String        @id @default(cuid())
+  deliverableId   String        @map("deliverable_id")
+  confirmerName   String        @map("confirmer_name")
+  confirmerRole   ConfirmerRole @map("confirmer_role")
+  confirmerContact String?      @map("confirmer_contact") // 手机/邮箱，用于事后回访核验
+  confirmedAt     DateTime      @default(now()) @map("confirmed_at")
+  remark          String?       @db.Text
+
+  deliverable Deliverable @relation(fields: [deliverableId], references: [id], onDelete: Cascade)
+
+  @@unique([deliverableId, confirmerName])
+  @@index([deliverableId])
+  @@map("evidences")
+}
+
+/// [MVP-1] 经历卡。只聚合「有 Evidence 的任务」，items 存快照，
+/// 保证换平台后卡片内容不变（计划书 6.1 护城河）。
+model ExperienceCard {
+  id         String    @id @default(cuid())
+  studentId  String    @map("student_id")
+  title      String
+  summary    String?   @db.Text
+  items      Json      // [{taskId,title,kind,period,evidence:{name,role},deliverableTitle}]
+  shareSlug  String    @unique @map("share_slug") // 无登录可查看的短链
+  exportedAt DateTime? @map("exported_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+  @@map("experience_cards")
+}
+
+// ---------------------------------------------------------------------------
+// 三、信息广场
+// ---------------------------------------------------------------------------
+
+/// [MVP-1] 赛事 / 科研 / 实习。MVP 阶段手工录入 30 条种子数据。
+/// majorCodes 为空数组表示不限专业。
+model Resource {
+  id         String       @id @default(cuid())
+  kind       ResourceKind
+  title      String
+  organizer  String?      // 主办方，可信度判断依据
+  deadline   DateTime?    @map("deadline")
+  startAt    DateTime?    @map("start_at")
+  url        String
+  tags       String[]
+  majorCodes String[]     @map("major_codes")
+  region     String?      // 南京 / 全国 / 线上
+  source     String?      // 从哪抓的，人工录入填 "manual"
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  @@index([kind, deadline])
+  @@index([region])
+  @@map("resources")
+}
+
+// ---------------------------------------------------------------------------
+// 四、资料库（RAG）
+// ---------------------------------------------------------------------------
+
+/// [MVP-1] 一份资料。MVP 只做 1 个专业、20-50 篇。
+model KbDoc {
+  id         String   @id @default(cuid())
+  title      String
+  majorCode  String   @map("major_code")
+  sourceUrl  String?  @map("source_url")
+  chunkCount Int      @default(0) @map("chunk_count")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  chunks KbChunk[]
+
+  @@index([majorCode])
+  @@map("kb_docs")
+}
+
+/// [MVP-1] 切片 + 向量。
+/// 注意：embedding 是 Unsupported 类型，Prisma Client 无法 select，
+/// 检索必须用 $queryRaw 走 pgvector 的 <=> 运算符。见 setup-vector.sql。
+/// 维度 1024 必须与 EMBEDDING_MODEL 一致（bge-m3 / text-embedding-v3 均为 1024）。
+model KbChunk {
+  id        String                       @id @default(cuid())
+  docId     String                       @map("doc_id")
+  ord       Int                          @map("ord") // 文档内序号，从 0 开始
+  content   String                       @db.Text
+  tokens    Int?
+  embedding Unsupported("vector(1024)")?
+  createdAt DateTime                     @default(now()) @map("created_at")
+
+  doc KbDoc @relation(fields: [docId], references: [id], onDelete: Cascade)
+
+  @@unique([docId, ord])
+  @@index([docId])
+  @@map("kb_chunks")
+}
+
+/// [Phase2] 模拟测验题库。从 KbChunk 生成，MVP 不建。
+model QuizItem {
+  id           String  @id @default(cuid())
+  majorCode    String  @map("major_code")
+  docId        String? @map("doc_id")
+  stem         String  @db.Text
+  options      Json    // ["A...", "B..."]
+  answer       String
+  explanation  String? @db.Text
+
+  attempts QuizAttempt[]
+
+  @@index([majorCode])
+  @@map("quiz_items")
+}
+
+model QuizAttempt {
+  id        String   @id @default(cuid())
+  studentId String   @map("student_id")
+  itemId    String   @map("item_id")
+  chosen    String
+  correct   Boolean
+  createdAt DateTime @default(now()) @map("created_at")
+
+  item QuizItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, createdAt])
+  @@map("quiz_attempts")
+}
+
+// ---------------------------------------------------------------------------
+// 五、对话
+// ---------------------------------------------------------------------------
+
+/// [MVP-1] 一次对话。stage 决定 system prompt 与可用工具：
+///   ORIENTATION → 有 slots 槽位约束，6 轮内必须产出梯度表
+///   QA          → 有 retrieve 工具，必须带引用
+///   PLANNING    → 有 createTasks 工具，产出前需用户确认
+model AgentSession {
+  id        String     @id @default(cuid())
+  studentId String     @map("student_id")
+  goalId    String?    @map("goal_id")
+  stage     AgentStage @default(ORIENTATION)
+  slots     Json?      // 已收集槽位 {grade,major,gpa,regions,estScore}
+  createdAt DateTime   @default(now()) @map("created_at")
+  endedAt   DateTime?  @map("ended_at")
+
+  student  Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  goal     Goal?          @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  messages AgentMessage[]
+
+  @@index([studentId, createdAt])
+  @@map("agent_sessions")
+}
+
+/// [MVP-1] 消息。
+/// degraded=true 表示这条消息没走模型（无 key / 超时 / 欠费），
+/// 内容是规则层模板。前端必须显示「离线可用结果」角标，不能假装是模型回答。
+model AgentMessage {
+  id        String   @id @default(cuid())
+  sessionId String   @map("session_id")
+  role      String   // user / assistant / tool
+  content   String   @db.Text
+  citations Json?    // [{docId, chunkId, title, snippet}]
+  toolCalls Json?    @map("tool_calls")
+  modelUsed String?  @map("model_used")
+  degraded  Boolean  @default(false)
+  latencyMs Int?     @map("latency_ms")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  session AgentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("agent_messages")
+}
