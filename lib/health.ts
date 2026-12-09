@@ -43,9 +43,11 @@ export async function getHealth(): Promise<HealthReport> {
     db.extensions = extensions.map((e) => e.extname);
 
     // 向量索引是 Prisma 建不出来的，只能靠 setup-vector.sql 补，所以单独探一下
+    // （用 ivfflat 建的，不是 hnsw；换索引方式时这里要一起改）
     const [idx] = await prisma.$queryRaw<{ indexname: string }[]>`
       select indexname from pg_indexes
-      where tablename = 'kb_chunks' and indexdef ilike '%hnsw%'
+      where tablename = 'kb_chunks'
+        and (indexdef ilike '%ivfflat%' or indexdef ilike '%hnsw%')
       limit 1
     `;
     db.vectorIndex = idx?.indexname;

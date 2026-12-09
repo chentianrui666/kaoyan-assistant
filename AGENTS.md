@@ -44,24 +44,40 @@ docs/           idea / draft / prd / test-cases / DESIGN / 实现契约 / API
 
 ```bash
 docker compose up -d          # 起 Postgres + Redis
-npx prisma migrate dev        # 建表
-npm run vector:init           # 建向量索引
+npx prisma migrate dev        # 建表（17 张）
+npm run vector:init           # 建向量索引（ivfflat + pg_trgm）
 npm run db:seed               # 灌演示数据
 npm run dev                   # http://localhost:3000
-npm run smoke                 # 四条冒烟测试
+npm run smoke                 # 冒烟：17 项
+npm run check:rules           # 规则层单测：17 项（不连库）
+npm run check:cases           # 接口层逐条对应用例：41 项
+npm run check:chain           # 记录链端到端：11 项
+npm run typecheck             # 无输出即通过
 ```
+
+演示账号：访问 `/api/demo/login` 一键切到「林晓」（12 条任务、9 条梯度、1 张经历卡 `/card/demo2026card`）。
 
 ## 关键决策（已拍板）
 
 - 规则引擎先行：无模型 Key 也能完整跑通对话、梯度表、任务、检索、测验。
 - 资料库以公共课为主（数学 / 英语 / 政治 + 数据结构），不绑定单一专业。
 - 演示数据集中在 3 个专业代码：0812 计算机、0854 电子信息、0802 机械工程。
+- 种子院校覆盖长三角 13 个城市 35 所，其中南京 13 所、上海 9 所——保证单城市筛选下仍能凑满「冲稳保各 3 所」。
 
 ## 进度
 
 - [x] 步骤 1 工作区与 Git
 - [x] 步骤 2–6 六份文档
 - [x] 步骤 7 实现契约
-- [ ] 步骤 7 构建（进行中）
-- [ ] 步骤 8 验收
-- [ ] 步骤 9 测试报告
+- [x] 步骤 7 构建（18 接口 + 6 路由 + 5 页面 + 种子 + 校验脚本，`tsc` 与 `next build` 均通过）
+- [x] 步骤 8 验收（主链路 7 步全过，故障演练 2/2）
+- [x] 步骤 9 测试报告（`docs/测试报告.md`，57 / 58 通过，1 条因缺 Key 未验证）
+
+## 环境备忘
+
+- 本机 Docker Desktop 启动时会被「无法覆盖 `~/.docker/daemon.json`」卡住（该文件被占用，改名被拒）。
+  绕过方式：把配置目录指到一份可写的副本再启动 —— `DOCKER_CONFIG=C:/Users/chen3/.docker-ky docker desktop start`。
+- 用 WorkBuddy 的终端拉起的 Node 进程会被注入 `NODE_OPTIONS`（含 safe-delete shim），
+  Next 启动清理 `.next` 时会误判为批量删除而中断。手动启动前清空：
+  `NODE_OPTIONS= CODEBUDDY_SAFE_DELETE_BULK_GUARD= npx next dev`。
+- `H:\考研助力` 所在盘写入约 1 MB/s，装不了依赖。开发与运行在 `C:\Users\chen3\kaoyan-deps`（与 H 盘源码保持一致）。

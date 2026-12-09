@@ -1,5 +1,9 @@
 # dependencies
 /node_modules
+/.deps
+/.deps2
+/.deps3
+/tarballs
 /.pnp
 .pnp.*
 .yarn/*

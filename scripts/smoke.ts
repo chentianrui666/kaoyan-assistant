@@ -1,0 +1,163 @@
+/**
+ * 四条冒烟测试（docs/02-API.md 第 7 节）+ 几条关键反例。
+ * 用法：先 npm run dev，再 npm run smoke
+ */
+import { buildPlan } from "../lib/rules/plan";
+
+const BASE = process.env.SMOKE_BASE ?? "http://localhost:3000";
+const token = `smoke-${Math.random().toString(36).slice(2, 10)}`;
+
+let pass = 0;
+let fail = 0;
+const failures: string[] = [];
+
+function check(name: string, ok: boolean, detail?: string) {
+  if (ok) {
+    pass++;
+    console.log(`  PASS  ${name}`);
+  } else {
+    fail++;
+    failures.push(`${name}${detail ? ` — ${detail}` : ""}`);
+    console.log(`  FAIL  ${name}${detail ? ` — ${detail}` : ""}`);
+  }
+}
+
+async function api(
+  path: string,
+  init: RequestInit & { token?: string } = {},
+): Promise<{ status: number; json: any; text: string }> {
+  const res = await fetch(`${BASE}${path}`, {
+    ...init,
+    headers: {
+      "content-type": "application/json",
+      "x-session-token": init.token ?? token,
+      ...(init.headers ?? {}),
+    },
+  });
+  const text = await res.text();
+  let json: any = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    /* SSE 或非 JSON */
+  }
+  return { status: res.status, json, text };
+}
+
+async function main() {
+  console.log(`冒烟测试 → ${BASE}\n`);
+
+  // 1. 主链路
+  const profile = await api("/api/profile");
+  check("主链路：读档案 200", profile.status === 200, `status=${profile.status}`);
+
+  const session = await api("/api/agent/sessions", { method: "POST", body: "{}" });
+  check("主链路：开会话并给开场问题", session.status === 201 && Boolean(session.json?.data?.openingMessage?.content));
+
+  const sessionId = session.json?.data?.id;
+  const msg = await api(`/api/agent/sessions/${sessionId}/messages`, {
+    method: "POST",
+    body: JSON.stringify({ content: "大二，计算机，绩点 3.6，想去南京" }),
+  });
+  const planReady = msg.text.includes('"planReady":true');
+  check("主链路：一句话给齐槽位后直接出表", msg.status === 200 && planReady, `status=${msg.status}`);
+
+  const plan = await api("/api/plan");
+  const items = plan.json?.data?.planItems ?? [];
+  check("主链路：梯度表 9 条（冲稳保各 3）", items.length === 9, `实际 ${items.length}`);
+  const tiers = new Set(items.map((i: any) => i.tier));
+  check("主链路：三档齐全", tiers.size === 3, `tiers=${[...tiers].join(",")}`);
+
+  const picked = items.slice(0, 2).map((i: any) => i.id);
+  const goalId = plan.json?.data?.goal?.id;
+  const tasks = await api(`/api/goals/${goalId}/plan/tasks`, {
+    method: "POST",
+    body: JSON.stringify({ planItemIds: picked, weeks: 12 }),
+  });
+  check("主链路：2 所拆出 8 条任务", tasks.json?.data?.created === 8, `created=${tasks.json?.data?.created}`);
+
+  const again = await api(`/api/goals/${goalId}/plan/tasks`, {
+    method: "POST",
+    body: JSON.stringify({ planItemIds: picked, weeks: 12 }),
+  });
+  check("反例：重复拆任务不重复生成", again.json?.data?.created === 0, `created=${again.json?.data?.created}`);
+
+  // 2. 降级（无 Key 时所有端点都应标 degraded）
+  const degraded = msg.text.includes('"degraded":true');
+  check("降级：无 Key 时回答标记 degraded=true", degraded);
+  const sameNumbers = items.every((i: any) => typeof i.gapScore === "number");
+  check("降级：梯度表数值仍然完整", sameNumbers);
+
+  // 3. 规则不漂移
+  const rows = [
+    { schoolCode: "10288", schoolName: "南京理工大学", majorCode: "0812", majorName: "计算机", year: 2026, retestLine: 340, admitMin: 344, admitMax: 380, applicants: 620, admits: 78, sourceUrl: "https://www.njust.edu.cn" },
+    { schoolCode: "10293", schoolName: "南京邮电大学", majorCode: "0812", majorName: "计算机", year: 2026, retestLine: 325, admitMin: 330, admitMax: 370, applicants: 700, admits: 95, sourceUrl: "https://www.njupt.edu.cn" },
+    { schoolCode: "10304", schoolName: "南通大学", majorCode: "0812", majorName: "计算机", year: 2026, retestLine: 283, admitMin: 287, admitMax: 330, applicants: 220, admits: 55, sourceUrl: "https://www.ntu.edu.cn" },
+  ];
+  const runs = Array.from({ length: 5 }, () => JSON.stringify(buildPlan(330, rows)));
+  check("规则不漂移：同输入 5 次结果完全一致", new Set(runs).size === 1);
+
+  // 4. 数据来源
+  const allSourced = items.every((i: any) => Array.isArray(i.sourceRefs) && i.sourceRefs.length > 0);
+  check("数据来源：每条梯度表都有 sourceRefs", allSourced);
+
+  // 反例：未覆盖专业
+  const badGoal = await api("/api/goals", {
+    method: "POST",
+    body: JSON.stringify({
+      majorCode: "9999",
+      majorName: "不存在的专业",
+      examYear: 2028,
+      regions: ["南京"],
+      estScore: 330,
+      degreeType: "ACADEMIC",
+    }),
+  });
+  const badPlan = await api(`/api/goals/${badGoal.json?.data?.id}/plan`);
+  check("反例：未覆盖专业返回 422", badPlan.status === 422, `status=${badPlan.status}`);
+
+  // 反例：空标题任务
+  const emptyTask = await api("/api/tasks", {
+    method: "POST",
+    body: JSON.stringify({ title: "  " }),
+  });
+  check("反例：空标题任务被拒", emptyTask.status === 400, `status=${emptyTask.status}`);
+
+  // 反例：越权改任务
+  const otherToken = `smoke-other-${Math.random().toString(36).slice(2, 8)}`;
+  const firstTaskId = tasks.json?.data?.tasks?.[0]?.id;
+  const cross = await api(`/api/tasks/${firstTaskId}`, {
+    method: "PATCH",
+    token: otherToken,
+    body: JSON.stringify({ status: "DONE" }),
+  });
+  check("反例：越权改别人的任务返回 404", cross.status === 404, `status=${cross.status}`);
+
+  // 信息广场
+  const plaza = await api("/api/resources?kind=RESEARCH");
+  const onlyResearch = (plaza.json?.data?.items ?? []).every((r: any) => r.kind === "RESEARCH");
+  check("信息广场：按类型筛选只返回该类", plaza.status === 200 && onlyResearch);
+
+  // 资料库
+  const kb = await api("/api/kb/query", {
+    method: "POST",
+    body: JSON.stringify({ question: "政治什么时候开始复习", subject: "POLITICS" }),
+  });
+  check("资料库：提问返回流式回答", kb.status === 200 && kb.text.includes("event: token"));
+
+  // 测验
+  const quiz = await api("/api/quiz?subject=MATH&limit=5");
+  check("测验：抽题不泄露答案", quiz.status === 200 && !JSON.stringify(quiz.json).includes("explanation"));
+
+  console.log(`\n通过 ${pass} / ${pass + fail}`);
+  if (failures.length) {
+    console.log("失败项：");
+    failures.forEach((f) => console.log(`  - ${f}`));
+    process.exit(1);
+  }
+}
+
+main().catch((e) => {
+  console.error("冒烟测试跑挂：", e);
+  process.exit(1);
+});

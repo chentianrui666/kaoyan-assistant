@@ -192,6 +192,7 @@ model Benchmark {
   majorName  String  @map("major_name")
   degreeType DegreeType @default(ACADEMIC) @map("degree_type")
   year       Int     // 招生年份，如 2026
+  region     String? // 院校所在城市，用于「想去南京/上海」的过滤
   retestLine Int?    @map("retest_line") // 复试基本线
   admitMin   Int?    @map("admit_min") // 实际录取最低分
   admitMax   Int?    @map("admit_max")
@@ -333,11 +334,13 @@ model Resource {
 // 四、资料库（RAG）
 // ---------------------------------------------------------------------------
 
-/// [MVP-1] 一份资料。MVP 只做 1 个专业、20-50 篇。
+/// [MVP-1] 一份资料。MVP 只做公共课 + 数据结构，20-50 篇。
 model KbDoc {
   id         String   @id @default(cuid())
   title      String
   majorCode  String   @map("major_code")
+  /// 科目：MATH / ENGLISH / POLITICS / DS。资料库按科目分组，不按专业
+  subject    String   @default("MATH")
   sourceUrl  String?  @map("source_url")
   chunkCount Int      @default(0) @map("chunk_count")
   createdAt  DateTime @default(now()) @map("created_at")
@@ -345,6 +348,7 @@ model KbDoc {
   chunks KbChunk[]
 
   @@index([majorCode])
+  @@index([subject])
   @@map("kb_docs")
 }
 
@@ -368,10 +372,12 @@ model KbChunk {
   @@map("kb_chunks")
 }
 
-/// [Phase2] 模拟测验题库。从 KbChunk 生成，MVP 不建。
+/// [MVP-1] 模拟测验题库。MVP 直接从种子数据录 14 道，不依赖模型生成。
 model QuizItem {
   id           String  @id @default(cuid())
   majorCode    String  @map("major_code")
+  /// 科目：MATH / ENGLISH / POLITICS / DS
+  subject      String  @default("MATH")
   docId        String? @map("doc_id")
   stem         String  @db.Text
   options      Json    // ["A...", "B..."]
@@ -381,6 +387,7 @@ model QuizItem {
   attempts QuizAttempt[]
 
   @@index([majorCode])
+  @@index([subject])
   @@map("quiz_items")
 }
 
