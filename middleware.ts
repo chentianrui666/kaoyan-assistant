@@ -7,6 +7,10 @@ const TOKEN_COOKIE = "ky_token";
  * MVP 不做登录，清掉 cookie 等于换一个新账号。
  */
 export function middleware(req: NextRequest) {
+  // 演示登录这条路由自己会下发身份，中间件再塞一个匿名 cookie 会与它同名并存，
+  // 浏览器取最后一个（匿名）→ 点了演示账号却还是空账号。
+  if (req.nextUrl.pathname === "/api/demo/login") return NextResponse.next();
+
   const existing = req.cookies.get(TOKEN_COOKIE)?.value;
   if (existing) return NextResponse.next();
 
