@@ -49,3 +49,4 @@ yarn-error.log*
 /bin
 /公网地址.txt
 /build*.log
+/.workbuddy
