@@ -1009,3 +1009,13 @@ code, .mono {
     overflow-wrap: anywhere;
   }
 }
+
+/*
+ * Netlify 免费套餐会在页面右下角注入「Powered by Netlify」徽标（iframe#nl-badge-frame），
+ * 它悬停在最上层，手机上正好压住底部五项导航的「我的计划」。
+ * 官方开关在 项目配置 → General → Powered by Netlify badge，免费档常被锁；
+ * 这里做兜底隐藏，若后台已关闭则该选择器无元素可命中，不产生影响。
+ */
+#nl-badge-frame {
+  display: none !important;
+}

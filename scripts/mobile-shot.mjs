@@ -2,6 +2,8 @@
 import { writeFileSync } from "node:fs";
 
 const [, , path = "/", out = "shot.png", w = "390", h = "844"] = process.argv;
+// SHOT_BASE 可指向线上地址：SHOT_BASE=https://xxx.netlify.app node scripts/mobile-shot.mjs /
+const BASE = process.env.SHOT_BASE || "http://127.0.0.1:3000";
 const width = Number(w);
 const height = Number(h);
 
@@ -34,7 +36,7 @@ await send("Emulation.setDeviceMetricsOverride", {
   mobile: true,
 });
 await send("Page.enable");
-await send("Page.navigate", { url: "http://127.0.0.1:3000" + path });
+await send("Page.navigate", { url: BASE + path });
 await new Promise((r) => setTimeout(r, 3500));
 
 const expr = `(() => {

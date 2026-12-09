@@ -68,6 +68,16 @@ const SCHOOLS = [
   { code: "10264", name: "上海海洋大学", region: "上海", base: 288, apps: 260, admits: 60, site: "https://www.shou.edu.cn" },
   { code: "10256", name: "上海电力大学", region: "上海", base: 285, apps: 230, admits: 55, site: "https://www.shiep.edu.cn" },
   { code: "10856", name: "上海工程技术大学", region: "上海", base: 284, apps: 240, admits: 58, site: "https://www.sues.edu.cn" },
+  // 985 梯队：没有这一段，「冲」档永远是空的（最高线 340 < 估分 330 时算不出 REACH）。
+  // 分数线按自划线院校近年公开复试基本线的量级取值，verifiedAt 仍为 null（待人工核实）。
+  { code: "10284", name: "南京大学", region: "南京", base: 375, apps: 1180, admits: 62, site: "https://www.nju.edu.cn" },
+  { code: "10286", name: "东南大学", region: "南京", base: 355, apps: 980, admits: 88, site: "https://www.seu.edu.cn" },
+  { code: "10246", name: "复旦大学", region: "上海", base: 370, apps: 1320, admits: 55, site: "https://www.fudan.edu.cn" },
+  { code: "10248", name: "上海交通大学", region: "上海", base: 380, apps: 1450, admits: 58, site: "https://www.sjtu.edu.cn" },
+  { code: "10247", name: "同济大学", region: "上海", base: 350, apps: 1020, admits: 76, site: "https://www.tongji.edu.cn" },
+  { code: "10269", name: "华东师范大学", region: "上海", base: 345, apps: 860, admits: 84, site: "https://www.ecnu.edu.cn" },
+  { code: "10335", name: "浙江大学", region: "杭州", base: 380, apps: 1560, admits: 66, site: "https://www.zju.edu.cn" },
+  { code: "10358", name: "中国科学技术大学", region: "合肥", base: 370, apps: 1240, admits: 60, site: "https://www.ustc.edu.cn" },
 ];
 
 const MAJORS = [
@@ -376,8 +386,10 @@ async function seedDemoStudent() {
     },
   });
 
+  // 与线上 computeAndSavePlan 用同一套取数口径（专业 + 目标地区），
+  // 不要写死学校白名单：写死会让「冲」档永远为空，和线上行为不一致。
   const rows = await prisma.benchmark.findMany({
-    where: { majorCode: "0812", schoolName: { in: ["南京理工大学", "南京邮电大学", "南京信息工程大学", "南京工业大学", "上海理工大学", "江苏大学", "苏州大学", "杭州电子科技大学", "南通大学", "常州大学"] } },
+    where: { majorCode: "0812", region: { in: ["南京", "上海"] } },
   });
   const plan = buildPlan(330, rows.map((r) => ({
     schoolCode: r.schoolCode,
