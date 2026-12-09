@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: kaoyan-agent
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci --include=dev && npm run db:generate && npm run build
+    startCommand: npm run start -- -p $PORT
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      # 下面两个不写值，部署时在 Render 控制台填
+      - key: DATABASE_URL
+        sync: false
+      # 可选：不配也能跑（首页会显示 Redis 未启用）
+      - key: REDIS_URL
+        sync: false

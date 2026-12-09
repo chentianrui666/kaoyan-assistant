@@ -44,3 +44,11 @@ yarn-error.log*
 
 # 工具产物
 /.tmp_share
+
+# 隧道工具（54MB，不入库）
+/bin
+/公网地址.txt
+/build*.log
+
+# 工作区内部数据（不入仓库）
+/.workbuddy

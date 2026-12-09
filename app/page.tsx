@@ -256,7 +256,7 @@ export default async function HomePage() {
           <span className="muted">
             Postgres {health.db.ok ? "已连接" : "断开"} · 表 {health.db.tables.length}/17 ·
             向量 {health.db.extensions.includes("vector") ? "已装" : "缺失"} · Redis{" "}
-            {health.redis.ok ? "PONG" : "无响应"}
+            {!health.redis.configured ? "未启用" : health.redis.ok ? "PONG" : "无响应"}
           </span>
         </div>
         {!health.db.ok ? (

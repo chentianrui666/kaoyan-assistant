@@ -66,6 +66,19 @@ next build && next start -p 3000 -H 0.0.0.0   # 改代码后必须重新 build
 - 移动端已做适配：≤860px 时顶部导航收起、改用底部固定 5 项导航条，梯度表 / 任务板 / 两栏布局全部转单列。
 - 手机端截图可复跑：`node scripts/mobile-shot.mjs /plan out.png 390 844`（需先用 `--remote-debugging-port=9333` 开一个无头浏览器）。
 
+### 公网访问（临时隧道）
+
+需要手机在 4G 或别人家 WiFi 下也能打开时，用隧道把本机 3000 端口暴露出去。双击 `启动公网访问.cmd`，或手动执行：
+
+```bash
+node scripts/tunnel.mjs 3000
+```
+
+- 脚本调用 `bin/cloudflared.exe` 建**快速隧道**，自动抓 `https://xxx.trycloudflare.com` 写进 `公网地址.txt`，断开后 3 秒自动重连（地址会变）。
+- 无插播页、无 10 分钟限制，可直接在手机浏览器打开；静态资源 `/_next/static/*` 实测 200。
+- 隧道只转发流量，页面与数据库仍在本机，所以**电脑必须开着**、服务必须运行；关掉窗口地址即失效。
+- 历史失败方案：`serveo.net` 匿名 SSH 隧道**只给 10 分钟**（`anonymous tunnels last 10 minutes`，到期必断，加 `ServerAliveInterval` 也没用），且带 `Continue to Site` 插页；`localhost.run` 免费版 30 秒左右被掐（`502 no tunnel`）；`cloudflared` 曾遇 `429 Too Many Requests`，间隔够久再试即可成功。
+
 演示账号：访问 `/api/demo/login` 一键切到「林晓」（12 条任务、9 条梯度、1 张经历卡 `/card/demo2026card`）。
 
 ## 关键决策（已拍板）

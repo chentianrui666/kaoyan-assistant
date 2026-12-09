@@ -17,7 +17,7 @@ export type HealthReport = {
     vectorIndex?: string;
     error?: string;
   };
-  redis: { ok: boolean };
+  redis: { ok: boolean; configured: boolean };
 };
 
 export async function getHealth(): Promise<HealthReport> {
@@ -58,13 +58,15 @@ export async function getHealth(): Promise<HealthReport> {
     db.error = err instanceof Error ? err.message : String(err);
   }
 
-  const redisOk = await pingRedis();
+  // Redis 只做缓存，MVP 阶段不配也能跑：没配 REDIS_URL 就跳过，别把它算成故障。
+  const redisConfigured = Boolean(process.env.REDIS_URL);
+  const redisOk = redisConfigured ? await pingRedis() : true;
 
   return {
     ok: db.ok && redisOk,
     checkedAt: new Date().toISOString(),
     latencyMs: Date.now() - started,
     db,
-    redis: { ok: redisOk },
+    redis: { ok: redisOk, configured: redisConfigured },
   };
 }
