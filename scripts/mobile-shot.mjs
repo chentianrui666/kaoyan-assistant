@@ -1,0 +1,60 @@
+// 用 CDP 把视口精确设为手机尺寸，测量溢出并截图
+import { writeFileSync } from "node:fs";
+
+const [, , path = "/", out = "shot.png", w = "390", h = "844"] = process.argv;
+const width = Number(w);
+const height = Number(h);
+
+const list = await fetch("http://127.0.0.1:9333/json").then((r) => r.json());
+const page = list.find((t) => t.type === "page");
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((resolve) => ws.addEventListener("open", resolve));
+
+let seq = 0;
+const pending = new Map();
+ws.addEventListener("message", (e) => {
+  const d = JSON.parse(e.data);
+  if (d.id && pending.has(d.id)) {
+    pending.get(d.id)(d);
+    pending.delete(d.id);
+  }
+});
+function send(method, params = {}) {
+  const id = ++seq;
+  return new Promise((resolve) => {
+    pending.set(id, resolve);
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+}
+
+await send("Emulation.setDeviceMetricsOverride", {
+  width,
+  height,
+  deviceScaleFactor: 2,
+  mobile: true,
+});
+await send("Page.enable");
+await send("Page.navigate", { url: "http://127.0.0.1:3000" + path });
+await new Promise((r) => setTimeout(r, 3500));
+
+const expr = `(() => {
+  const W = document.documentElement.clientWidth;
+  const out = [];
+  document.querySelectorAll("body *").forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.right > W + 1 || r.width > W + 1) {
+      out.push({ tag: el.tagName.toLowerCase(), cls: (el.className && el.className.toString ? el.className.toString() : "").slice(0, 36), w: Math.round(r.width), right: Math.round(r.right) });
+    }
+  });
+  return JSON.stringify({ path: ${JSON.stringify(path)}, viewport: W, scrollWidth: document.documentElement.scrollWidth, overflowCount: out.length, items: out.slice(0, 8) });
+})()`;
+const m = await send("Runtime.evaluate", { expression: expr, returnByValue: true });
+console.log(m.result?.result?.value ?? JSON.stringify(m));
+
+const shot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+if (shot.result?.data) {
+  writeFileSync(out, Buffer.from(shot.result.data, "base64"));
+  console.log("saved", out);
+}
+ws.close();
+process.exit(0);

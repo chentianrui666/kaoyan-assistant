@@ -171,7 +171,7 @@ export default function LibraryPage() {
 
       <div className="lib-grid">
         <section className="card card-pad">
-          <div style={{ display: "flex", gap: 8 }}>
+          <div className="ask-row">
             <input
               className="input"
               placeholder="比如：政治什么时候开始？数学一和数学二差在哪？"

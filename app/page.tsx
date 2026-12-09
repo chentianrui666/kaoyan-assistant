@@ -178,14 +178,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1.2fr 1fr",
-          gap: 14,
-          marginTop: 18,
-        }}
-      >
+      <div className="home-split">
         <section className="card card-pad">
           <div className="row between">
             <h2 className="section-title">最近的几件事</h2>

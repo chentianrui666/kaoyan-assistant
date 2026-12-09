@@ -186,7 +186,7 @@ export default function AgentPage() {
         </div>
       </section>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1.6fr 1fr", gap: 14, alignItems: "start" }}>
+      <div className="agent-grid">
         <div className="card chat-box">
           <div className="chat-scroll" ref={scrollRef}>
             {error ? (

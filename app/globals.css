@@ -463,6 +463,30 @@ h1, h2, h3, h4, p, ul, ol {
   gap: 16px;
 }
 
+/* 资料库提问行：输入框占满，按钮不换行 */
+.ask-row {
+  display: flex;
+  gap: 8px;
+}
+
+.ask-row .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ask-row .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* 定方向：对话 + 右侧槽位面板 */
+.agent-grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
 .chat-box {
   height: calc(100vh - 260px);
   min-height: 380px;
@@ -806,26 +830,182 @@ code, .mono {
   border-radius: 4px;
 }
 
+/* 移动端底部导航（桌面隐藏） */
+.tabbar {
+  display: none;
+}
+
 @media (max-width: 860px) {
+  /* 顶部只留品牌与演示入口，导航下沉到底栏 */
+  .nav-links {
+    display: none;
+  }
+  .brand {
+    margin-right: auto;
+  }
+
+  .tabbar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    background: rgba(251, 251, 248, 0.97);
+    backdrop-filter: saturate(1.2) blur(10px);
+    border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .tab-item {
+    padding: 10px 2px 11px;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.2;
+    color: var(--ink-3);
+    white-space: nowrap;
+    transition: color 0.15s ease;
+  }
+  .tab-item[data-active="true"] {
+    color: var(--brand-deep);
+    font-weight: 600;
+  }
+  .shell {
+    padding-bottom: 0;
+  }
+  /* 页脚自己留出底栏高度，避免最后一行被固定导航压住 */
+  .footer {
+    padding: 16px 14px 76px;
+    font-size: 11px;
+    line-height: 1.7;
+  }
+}
+
+/* 首页两栏（最近的几件事 / 信息广场速览） */
+.home-split {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+@media (max-width: 860px) {
+  /* 导航：挤出横向滚动，保证五个入口都能滑到 */
+  .nav-inner {
+    gap: 10px;
+    padding: 0 12px;
+    height: 52px;
+  }
+  .nav-links {
+    flex: 1 1 auto;
+    min-width: 0;
+    -webkit-overflow-scrolling: touch;
+  }
+  .nav-link {
+    padding: 6px 8px;
+    font-size: 12.5px;
+  }
+  .nav-demo .nav-link {
+    padding: 5px 8px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  /* 容器：收窄内边距，避免内容贴边被裁 */
+  .page {
+    padding: 18px 14px 48px;
+  }
+  .footer {
+    padding: 16px 14px;
+  }
+
+  /* 一行两端的布局在窄屏统一换行 */
+  .row.between {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .row {
+    flex-wrap: wrap;
+  }
+
+  /* 页面顶部那行（问候 + 目标摘要 / 标题 + 切换按钮）改成纵向，避免横向溢出 */
+  .hero .row.between {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .hero .row.between > * {
+    max-width: 100%;
+  }
+  .hero .row.between span,
+  .stat-hint,
+  .stat-label,
+  .footer {
+    overflow-wrap: anywhere;
+  }
+
+  .home-split,
+  .lib-grid,
+  .tier-grid,
+  .agent-grid,
+  .board {
+    grid-template-columns: 1fr;
+  }
+
+  /* 手机上对话区不再用视口高度撑满，避免输入框被浏览器工具栏和底栏挤掉 */
+  .chat-box {
+    height: auto;
+    min-height: 0;
+  }
+  .chat-scroll {
+    max-height: 52vh;
+    padding: 14px;
+  }
+  .chat-input {
+    padding: 10px;
+  }
+  .chat-input .btn,
+  .chat-input .textarea {
+    flex-shrink: 0;
+  }
+  .chat-input .textarea {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .chat-input .btn {
+    white-space: nowrap;
+  }
+  .board {
+    overflow-x: visible;
+  }
   .stat-grid {
     grid-template-columns: repeat(2, 1fr);
   }
-  .tier-grid {
-    grid-template-columns: 1fr;
-  }
-  .lib-grid {
-    grid-template-columns: 1fr;
-  }
-  .board {
-    grid-template-columns: repeat(4, 240px);
-  }
   .hero h1 {
-    font-size: 21px;
+    font-size: 20px;
+    line-height: 1.4;
+  }
+  .hero p {
+    font-size: 12.5px;
   }
   .action-card {
-    padding: 20px;
+    padding: 18px;
   }
   .action-card h2 {
-    font-size: 18px;
+    font-size: 17px;
+    line-height: 1.5;
+  }
+
+  /* 长串不换行的地方允许断行，防止撑破 */
+  .tier-meta,
+  .task-card .meta {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .tier-card p,
+  .task-card h4,
+  .list-item p {
+    overflow-wrap: anywhere;
   }
 }

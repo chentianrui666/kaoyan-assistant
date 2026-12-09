@@ -47,13 +47,24 @@ docker compose up -d          # 起 Postgres + Redis
 npx prisma migrate dev        # 建表（17 张）
 npm run vector:init           # 建向量索引（ivfflat + pg_trgm）
 npm run db:seed               # 灌演示数据
-npm run dev                   # http://localhost:3000
+npm run dev                   # 开发模式，改代码即时生效，首屏要现场编译
 npm run smoke                 # 冒烟：17 项
 npm run check:rules           # 规则层单测：17 项（不连库）
 npm run check:cases           # 接口层逐条对应用例：41 项
 npm run check:chain           # 记录链端到端：11 项
 npm run typecheck             # 无输出即通过
 ```
+
+**给人演示时用生产模式**（首屏 0.03–0.2 秒，不会转圈）：
+
+```bash
+next build && next start -p 3000 -H 0.0.0.0   # 改代码后必须重新 build
+```
+
+- 电脑访问：`http://127.0.0.1:3000`
+- 手机访问：同一 WiFi 下打开 `http://<本机局域网 IP>:3000`（当前是 `172.23.109.181`），服务已绑 `0.0.0.0`，防火墙对 node.exe 已放行。
+- 移动端已做适配：≤860px 时顶部导航收起、改用底部固定 5 项导航条，梯度表 / 任务板 / 两栏布局全部转单列。
+- 手机端截图可复跑：`node scripts/mobile-shot.mjs /plan out.png 390 844`（需先用 `--remote-debugging-port=9333` 开一个无头浏览器）。
 
 演示账号：访问 `/api/demo/login` 一键切到「林晓」（12 条任务、9 条梯度、1 张经历卡 `/card/demo2026card`）。
 

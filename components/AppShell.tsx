@@ -36,7 +36,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             ))}
           </nav>
-          <div style={{ marginLeft: "auto" }} className="muted">
+          <div style={{ marginLeft: "auto" }} className="muted nav-demo">
             <Link href="/api/demo/login" className="nav-link">
               演示账号
             </Link>
@@ -47,6 +47,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <footer className="footer">
         研途 · 考研助手 · 本地演示版 · 院校分数为人工整理的演示样例，界面标注「待核对」，正式版需接入研招网核对
       </footer>
+
+      {/* 移动端底部导航：窄屏隐藏顶部链接，改用固定底栏，五个入口一屏可见 */}
+      <nav className="tabbar" aria-label="主导航">
+        {LINKS.map((l) => (
+          <Link
+            key={l.href}
+            href={l.href}
+            className="tab-item"
+            data-active={isActive(l.href)}
+          >
+            {l.label}
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }
