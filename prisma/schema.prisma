@@ -18,7 +18,10 @@
 // ============================================================================
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // native：Windows 本地开发用
+  // rhel-openssl-3.0.x：Netlify / AWS Lambda（Amazon Linux）运行时用，不加这行线上会报 "Query engine not found"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {

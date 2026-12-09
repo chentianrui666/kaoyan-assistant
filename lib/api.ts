@@ -20,6 +20,7 @@ export const ERROR_CODE = {
   DATA_NOT_COVERED: 422,
   RATE_LIMITED: 429,
   INTERNAL: 500,
+  UNSUPPORTED: 503,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CODE;

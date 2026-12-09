@@ -48,11 +48,25 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   const now = new Date();
   const dir = path.join(process.cwd(), "public", "uploads", `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`);
-  await mkdir(dir, { recursive: true });
 
   const name = `${crypto.randomUUID()}.${ext}`;
   const buffer = Buffer.from(await file.arrayBuffer());
-  await writeFile(path.join(dir, name), buffer);
+
+  // 云端（Netlify / Lambda）文件系统只读，这里必须降级成可读的错误提示，
+  // 否则前端只会看到一个没有信息量的 500。
+  try {
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, name), buffer);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code === "EROFS" || code === "EACCES" || code === "EPERM") {
+      return fail(
+        "UNSUPPORTED",
+        "当前部署环境是只读文件系统，暂不支持上传附件；本地运行时可用。",
+      );
+    }
+    throw err;
+  }
 
   const deliverable = await prisma.deliverable.create({
     data: {

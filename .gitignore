@@ -49,6 +49,3 @@ yarn-error.log*
 /bin
 /公网地址.txt
 /build*.log
-
-# 工作区内部数据（不入仓库）
-/.workbuddy

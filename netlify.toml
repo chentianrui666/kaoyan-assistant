@@ -1,0 +1,11 @@
+[build]
+  command = "npm ci --include=dev && npm run db:generate && npm run build"
+  publish = ".next"
+
+[build.environment]
+  # Next 15 需要 Node 18.18+，这里锁 20 避免构建镜像默认版本漂移
+  NODE_VERSION = "20"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
