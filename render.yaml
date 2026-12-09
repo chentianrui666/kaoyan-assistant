@@ -3,7 +3,7 @@ services:
     name: kaoyan-agent
     runtime: node
     plan: free
-    region: oregon
+    region: singapore
     buildCommand: npm ci --include=dev && npm run db:generate && npm run build
     startCommand: npm run start -- -p $PORT
     healthCheckPath: /api/health
