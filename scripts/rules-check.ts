@@ -35,22 +35,22 @@ const base: HomeSnapshot = {
 
 // TC-02-1 新账号：只给一个「定方向」
 const a1 = nextAction({ ...base });
-check("TC-02-1 新账号 → 让 Agent 帮我定方向", a1.key === "ORIENT" && a1.href === "/agent" && a1.cta === "让 Agent 帮我定方向", a1.key);
+check("TC-02-1 新账号 → 帮我定方向", a1.key === "ORIENT" && a1.href === "/direction" && a1.cta === "帮我定方向", a1.key);
 
 // TC-02-2 有目标无梯度
 const a2 = nextAction({ ...base, hasGoal: true });
-check("TC-02-2 有目标无梯度 → 生成冲稳保", a2.key === "MAKE_PLAN" && a2.href === "/agent?resume=1", a2.key);
+check("TC-02-2 有目标无梯度 → 生成冲稳保", a2.key === "MAKE_PLAN" && a2.href === "/direction?resume=1", a2.key);
 
 // TC-02-3 有梯度无任务
 const a3 = nextAction({ ...base, hasGoal: true, planCount: 9 });
-check("TC-02-3 有梯度无任务 → 拆成任务", a3.key === "MAKE_TASKS" && a3.href === "/plan", a3.key);
+check("TC-02-3 有梯度无任务 → 拆成任务", a3.key === "MAKE_TASKS" && a3.href === "/?tab=plan", a3.key);
 
 // TC-02-4 有任务未记进度 → 今天先做这一件（带 deep link）
 const a4 = nextAction({
   ...base, hasGoal: true, planCount: 9, taskTotal: 8, todoCount: 5,
   nearest: { id: "t1", title: "做完 2015—2019 真题", daysLeft: 3 },
 });
-check("TC-02-4 未记进度 → 今天这一件 + 深链", a4.key === "DO_TODAY" && a4.href === "/plan?task=t1" && a4.title.includes("真题"), a4.href);
+check("TC-02-4 未记进度 → 今天这一件 + 深链", a4.key === "DO_TODAY" && a4.href === "/?tab=board&task=t1" && a4.title.includes("真题"), a4.href);
 
 // TC-02-5 已记进度、有成果无确认
 const snap5: HomeSnapshot = {
@@ -58,14 +58,14 @@ const snap5: HomeSnapshot = {
   loggedToday: true, deliverables: 3, pendingEvidence: 2,
 };
 const a5 = nextAction(snap5);
-check("TC-02-5 有成果无确认 → 补确认（tab=card）", a5.key === "ASK_EVIDENCE" && a5.href === "/plan?tab=card", a5.href);
+check("TC-02-5 有成果无确认 → 补确认（tab=card）", a5.key === "ASK_EVIDENCE" && a5.href === "/?tab=card", a5.href);
 
 // TC-02-6 有确认、无卡
 const a6 = nextAction({
   ...base, hasGoal: true, planCount: 9, taskTotal: 8, todoCount: 2,
   loggedToday: true, deliverables: 3, pendingEvidence: 0, evidenceCount: 2, cardCount: 0,
 });
-check("TC-02-6 有确认无卡 → 生成本期经历卡", a6.key === "MAKE_CARD" && a6.href === "/plan?tab=card", a6.key);
+check("TC-02-6 有确认无卡 → 生成本期经历卡", a6.key === "MAKE_CARD" && a6.href === "/?tab=card", a6.key);
 
 // TC-02-7 同一状态连续 5 次完全一致
 const runs = Array.from({ length: 5 }, () => nextAction(snap5));

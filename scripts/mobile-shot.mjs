@@ -68,6 +68,14 @@ if (process.env.TAB_COMPANY) {
   await new Promise((r) => setTimeout(r, 600));
 }
 
+// SCROLL=1400：先往下滑，用来验证顶部导航是否吸住不消失
+if (process.env.SCROLL) {
+  await send("Runtime.evaluate", {
+    expression: `window.scrollTo(0, ${Number(process.env.SCROLL)})`,
+  });
+  await new Promise((r) => setTimeout(r, 500));
+}
+
 const expr = `(() => {
   const W = document.documentElement.clientWidth;
   const out = [];
@@ -77,7 +85,8 @@ const expr = `(() => {
       out.push({ tag: el.tagName.toLowerCase(), cls: (el.className && el.className.toString ? el.className.toString() : "").slice(0, 36), w: Math.round(r.width), right: Math.round(r.right) });
     }
   });
-  return JSON.stringify({ path: ${JSON.stringify(path)}, viewport: W, scrollWidth: document.documentElement.scrollWidth, overflowCount: out.length, items: out.slice(0, 8) });
+  const nav = document.querySelector(".nav");
+  return JSON.stringify({ path: ${JSON.stringify(path)}, viewport: W, scrollWidth: document.documentElement.scrollWidth, overflowCount: out.length, scrollY: Math.round(window.scrollY), navTop: nav ? Math.round(nav.getBoundingClientRect().top) : null, items: out.slice(0, 8) });
 })()`;
 const m = await send("Runtime.evaluate", { expression: expr, returnByValue: true });
 console.log(m.result?.result?.value ?? JSON.stringify(m));

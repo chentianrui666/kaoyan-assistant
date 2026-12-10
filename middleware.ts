@@ -12,7 +12,7 @@ import { PROFILE_COOKIE, ROLE_COOKIE, TOKEN_COOKIE } from "./lib/session";
  *   - 带 x-session-token 头的直连调用（自动化测试脚本与后续第三方接入）
  */
 const PUBLIC_PREFIX = ["/login", "/api/auth", "/api/health", "/api/cards", "/card"];
-const COMPANY_BLOCKED = ["/agent", "/plan"];
+const COMPANY_BLOCKED = ["/direction", "/plan"];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

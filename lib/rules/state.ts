@@ -44,8 +44,8 @@ export function nextAction(s: HomeSnapshot): HomeAction {
       label: "还没定方向",
       title: "先花三分钟，把方向定下来",
       desc: "不用填表。告诉我年级、专业、想去的城市和大概的分数，我给你一份冲稳保。",
-      cta: "让 Agent 帮我定方向",
-      href: "/agent",
+      cta: "帮我定方向",
+      href: "/direction",
     };
   }
 
@@ -56,7 +56,7 @@ export function nextAction(s: HomeSnapshot): HomeAction {
       title: "把目标拆成冲 / 稳 / 保三档",
       desc: "按你现在的估分，看看哪些学校够得着、哪些要再提一档。",
       cta: "生成冲稳保",
-      href: "/agent?resume=1",
+      href: "/direction?resume=1",
     };
   }
 
@@ -67,7 +67,7 @@ export function nextAction(s: HomeSnapshot): HomeAction {
       title: "把梯度表变成这周就能动手的事",
       desc: "每所目标生成四条任务：绩点、真题、竞赛、实习，截止日按 12 周铺开。",
       cta: "把梯度表拆成任务",
-      href: "/plan",
+      href: "/?tab=plan",
     };
   }
 
@@ -81,7 +81,7 @@ export function nextAction(s: HomeSnapshot): HomeAction {
         ? "不用想别的，把这一件做完，记一句进度就算今天没白过。"
         : "挑一件最小的开始，做完记一句，记录链就往前走了一格。",
       cta: "去做这一件",
-      href: near ? `/plan?task=${near.id}` : "/plan",
+      href: near ? `/?tab=board&task=${near.id}` : "/?tab=board",
     };
   }
 
@@ -92,7 +92,7 @@ export function nextAction(s: HomeSnapshot): HomeAction {
       title: "让老师替你说一句「他做过」",
       desc: "没有对方确认的成果进不了经历卡。趁老师还记得，把确认信息补上。",
       cta: "补确认信息",
-      href: "/plan?tab=card",
+      href: "/?tab=card",
     };
   }
 
@@ -103,7 +103,7 @@ export function nextAction(s: HomeSnapshot): HomeAction {
       title: "把这学期的记录变成一张卡",
       desc: "生成后是一个公开链接，复试老师扫码就能看到条目和确认人，改一个字都对不上。",
       cta: "生成本期经历卡",
-      href: "/plan?tab=card",
+      href: "/?tab=card",
     };
   }
 

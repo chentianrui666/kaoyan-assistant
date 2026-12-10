@@ -68,7 +68,7 @@ async function readSse(
   return { planReady, quickReplies, degraded };
 }
 
-export default function AgentPage() {
+export default function DirectionPage() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [slots, setSlots] = useState<Slots>({});
@@ -186,7 +186,7 @@ export default function AgentPage() {
         </div>
       </section>
 
-      <div className="agent-grid">
+      <div className="direction-grid">
         <div className="card chat-box">
           <div className="chat-scroll" ref={scrollRef}>
             {error ? (
@@ -213,7 +213,7 @@ export default function AgentPage() {
               <div className="notice" style={{ alignSelf: "stretch" }}>
                 梯度表已经排好，存在你的计划里。
                 <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
-                  <Link className="btn btn-primary btn-sm" href="/plan">
+                  <Link className="btn btn-primary btn-sm" href="/">
                     去看冲稳保 →
                   </Link>
                   <button className="btn btn-sm" onClick={() => void start()}>

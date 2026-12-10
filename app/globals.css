@@ -71,13 +71,23 @@ h1, h2, h3, h4, p, ul, ol {
 }
 
 .nav-inner {
+  position: relative;
   max-width: 1000px;
   margin: 0 auto;
   padding: 0 20px;
   height: 56px;
   display: flex;
   align-items: center;
-  gap: 24px;
+}
+
+/* 品牌与学生/公司标识同一行，手机端这一行固定在最上面 */
+.nav-row {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
 }
 
 .brand {
@@ -104,6 +114,9 @@ h1, h2, h3, h4, p, ul, ol {
 }
 
 .nav-links {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   gap: 4px;
   overflow-x: auto;
@@ -509,7 +522,7 @@ h1, h2, h3, h4, p, ul, ol {
 }
 
 /* 定方向：对话 + 右侧槽位面板 */
-.agent-grid {
+.direction-grid {
   display: grid;
   grid-template-columns: 1.6fr 1fr;
   gap: 14px;
@@ -859,52 +872,46 @@ code, .mono {
   border-radius: 4px;
 }
 
-/* 移动端底部导航（桌面隐藏） */
-.tabbar {
-  display: none;
-}
-
+/* 手机端：顶部导航两行（品牌 + 导航），整块 sticky，下滑不消失 */
 @media (max-width: 860px) {
-  /* 顶部只留品牌与演示入口，导航下沉到底栏 */
-  .nav-links {
-    display: none;
+  .nav-inner {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 8px 12px 0;
+    row-gap: 6px;
   }
-  .brand {
-    margin-right: auto;
+  .nav-row {
+    width: 100%;
+    gap: 8px;
+  }
+  .brand-text {
+    font-size: 14px;
   }
 
-  .tabbar {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 40;
-    background: rgba(251, 251, 248, 0.97);
-    backdrop-filter: saturate(1.2) blur(10px);
-    border-top: 1px solid var(--line);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+  .nav-links {
+    position: static;
+    transform: none;
+    width: 100%;
+    flex: 0 0 100%;
+    gap: 2px;
+    padding-bottom: 7px;
+    -webkit-overflow-scrolling: touch;
   }
-  .tab-item {
-    padding: 10px 2px 11px;
-    text-align: center;
+  .nav-link {
+    padding: 7px 9px;
+    font-size: 13px;
+  }
+  .nav-account {
+    gap: 2px;
+  }
+  .nav-account .nav-link {
+    padding: 5px 8px;
     font-size: 12px;
-    line-height: 1.2;
-    color: var(--ink-3);
     white-space: nowrap;
-    transition: color 0.15s ease;
   }
-  .tab-item[data-active="true"] {
-    color: var(--brand-deep);
-    font-weight: 600;
-  }
-  .shell {
-    padding-bottom: 0;
-  }
-  /* 页脚自己留出底栏高度，避免最后一行被固定导航压住 */
+
   .footer {
-    padding: 16px 14px 76px;
+    padding: 16px 14px;
     font-size: 11px;
     line-height: 1.7;
   }
@@ -919,30 +926,6 @@ code, .mono {
 }
 
 @media (max-width: 860px) {
-  /* 导航：挤出横向滚动，保证五个入口都能滑到 */
-  .nav-inner {
-    gap: 10px;
-    padding: 0 12px;
-    height: 52px;
-  }
-  .nav-links {
-    flex: 1 1 auto;
-    min-width: 0;
-    -webkit-overflow-scrolling: touch;
-  }
-  .nav-link {
-    padding: 6px 8px;
-    font-size: 12.5px;
-  }
-  .nav-account {
-    gap: 2px;
-  }
-  .nav-account .nav-link {
-    padding: 5px 8px;
-    font-size: 12px;
-    white-space: nowrap;
-  }
-
   /* 容器：收窄内边距，避免内容贴边被裁 */
   .page {
     padding: 18px 14px 48px;
@@ -980,7 +963,7 @@ code, .mono {
   .home-split,
   .lib-grid,
   .tier-grid,
-  .agent-grid,
+  .direction-grid,
   .board {
     grid-template-columns: 1fr;
   }

@@ -36,25 +36,67 @@ export default async function PlazaPage({
   const kind = sp.kind && sp.kind in RESOURCE_KIND_LABEL ? sp.kind : undefined;
   const region = sp.region;
 
-  const rows = await prisma.resource.findMany({
-    where: {
-      ...(kind ? { kind: kind as "COMPETITION" | "RESEARCH" | "INTERNSHIP" } : {}),
-      ...(region ? { OR: [{ region }, { region: "全国" }, { region: "线上" }] } : {}),
-    },
-    orderBy: [{ deadline: "asc" }, { createdAt: "desc" }],
-  });
+  const isCompany = student?.accountType === "COMPANY";
+
+  const [rows, posts] = await Promise.all([
+    prisma.resource.findMany({
+      where: {
+        ...(kind ? { kind: kind as "COMPETITION" | "RESEARCH" | "INTERNSHIP" } : {}),
+        ...(region ? { OR: [{ region }, { region: "全国" }, { region: "线上" }] } : {}),
+      },
+      orderBy: [{ deadline: "asc" }, { createdAt: "desc" }],
+    }),
+    prisma.plazaPost.findMany({ orderBy: { createdAt: "desc" }, take: 8 }),
+  ]);
 
   const items = rows.filter((r) => !major || r.majorCodes.length === 0 || r.majorCodes.includes(major));
 
   return (
     <main className="page">
       <section className="hero" style={{ paddingBottom: 12 }}>
-        <span className="eyebrow">信息广场</span>
-        <h1 style={{ marginTop: 8 }}>赛事、科研、实习，按你的专业筛一遍。</h1>
+        <div className="row" style={{ justifyContent: "space-between", marginBottom: 8 }}>
+          <span className="eyebrow">信息广场</span>
+          <Link className="btn btn-primary btn-sm" href="/plaza/new" style={{ flex: "none" }}>
+            {isCompany ? "发布招聘信息" : "发布组队请求"}
+          </Link>
+        </div>
+        <h1>赛事、科研、实习，按你的专业筛一遍。</h1>
         <p>
           公众号只会广播，这里会判断「你能不能报、还剩几天」。链接指向主办方官网，具体通知以官网为准。
         </p>
       </section>
+
+      {posts.length > 0 ? (
+        <section className="card card-pad" style={{ marginBottom: 14 }}>
+          <div className="row between">
+            <h2 className="section-title">组队与招聘 · 最新</h2>
+            <span className="muted">同学自发 / 公司发布</span>
+          </div>
+          <div style={{ marginTop: 8 }}>
+            {posts.map((p) => (
+              <div className="list-item" key={p.id} style={{ alignItems: "flex-start" }}>
+                <span className={`kind-tag ${p.kind === "RECRUIT" ? "kind-INTERNSHIP" : "kind-RESEARCH"}`}>
+                  {p.kind === "RECRUIT" ? "招" : "组"}
+                </span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="row between" style={{ alignItems: "flex-start" }}>
+                    <div style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.6 }}>{p.title}</div>
+                    <span className="chip">{p.kind === "RECRUIT" ? "招聘" : "组队"}</span>
+                  </div>
+                  <p style={{ fontSize: 12.5, lineHeight: 1.8, color: "var(--ink-2)", marginTop: 4 }}>
+                    {p.body}
+                  </p>
+                  <div className="muted" style={{ marginTop: 4 }}>
+                    {p.authorName}
+                    {p.region ? ` · ${p.region}` : ""}
+                    {p.contact ? ` · 联系：${p.contact}` : ""}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
         {KINDS.map((k) => (

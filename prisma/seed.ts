@@ -597,6 +597,53 @@ async function seedDemoCompany() {
   });
 }
 
+/** 信息广场演示帖：两条学生组队 + 一条公司招聘，用来验证「按身份发不同内容」 */
+async function seedPlazaPosts() {
+  const demo = await prisma.student.findFirst({ where: { isDemo: true } });
+  const company = await prisma.student.findFirst({ where: { accountType: AccountType.COMPANY } });
+
+  const data: Prisma.PlazaPostCreateManyInput[] = [];
+  if (demo) {
+    data.push(
+      {
+        authorId: demo.id,
+        authorName: demo.nickname,
+        role: AccountType.STUDENT,
+        kind: "TEAMUP",
+        title: "数模国赛组队，缺一名会写作的队友",
+        body: "目前两人，一个建模一个编程，想找一位擅长论文写作与排版的同学。暑假线上协作，每周两次同步。",
+        contact: "wx: linxiao2026",
+        region: "线上",
+      },
+      {
+        authorId: demo.id,
+        authorName: demo.nickname,
+        role: AccountType.STUDENT,
+        kind: "TEAMUP",
+        title: "找一起刷 408 的搭子，每天打卡",
+        body: "南京，目标 2027 考研。每天晚自习两小时，互相检查进度，周末做一套真题并复盘。",
+        contact: "QQ: 100200300",
+        region: "南京",
+      },
+    );
+  }
+  if (company) {
+    data.push({
+      authorId: company.id,
+      authorName: company.companyName ?? company.nickname,
+      role: AccountType.COMPANY,
+      kind: "RECRUIT",
+      title: "2027 届校园招聘 · 后端开发实习生",
+      body: "面向大三、大四计算机相关专业，熟悉 Java 或 Go 任一。实习期 3 个月起，可远程，表现优秀可转正。",
+      contact: company.companyEmail ?? "campus@example.com",
+      region: "南京",
+    });
+  }
+
+  if (data.length > 0) await prisma.plazaPost.createMany({ data });
+  return data.length;
+}
+
 async function main() {
   console.log("清理旧数据…");
   await prisma.quizAttempt.deleteMany();
@@ -610,6 +657,7 @@ async function main() {
   await prisma.agentSession.deleteMany();
   await prisma.goal.deleteMany();
   await prisma.semesterGpa.deleteMany();
+  await prisma.plazaPost.deleteMany();
   await prisma.student.deleteMany();
   await prisma.benchmark.deleteMany();
   await prisma.resource.deleteMany();
@@ -623,7 +671,9 @@ async function main() {
   const quiz = await seedQuiz();
   const demo = await seedDemoStudent();
   await seedDemoCompany();
+  const posts = await seedPlazaPosts();
 
+  console.log(`广场自发帖 ${posts} 条`);
   console.log(`基准库 ${benchmarks} 条 / 信息广场 ${resources} 条 / 资料 ${kb.docs} 篇 ${kb.chunks} 片 / 题库 ${quiz} 道`);
   console.log(`演示账号 token=${DEMO_TOKEN}，任务 ${demo.tasks} 条，梯度 ${demo.planItems} 条`);
   console.log(`经历卡 /card/${demo.cardSlug}（${demo.cardItems} 条可公开记录）`);

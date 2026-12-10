@@ -104,6 +104,24 @@ enum ConfirmerRole {
 /// [MVP-1] 学生。MVP 不做账号体系：前端生成 UUID 存 localStorage，
 /// 通过 x-session-token 头带上，服务端查不到就自动建一条。
 /// Phase 2 接入学校统一身份后，把 token 换成学号映射即可，表结构不变。
+/// 信息广场的学生自发帖：组队请求（学生）与招聘信息（公司）。
+/// 正式版会接审核与投递，测试版只做「发得出去、看得到」。
+model PlazaPost {
+  id         String      @id @default(cuid())
+  authorId   String      @map("author_id")
+  authorName String      @map("author_name")
+  role       AccountType
+  kind       String // TEAMUP = 组队请求（学生） / RECRUIT = 招聘信息（公司）
+  title      String
+  body       String
+  contact    String?
+  region     String?
+  createdAt  DateTime    @default(now()) @map("created_at")
+
+  @@index([kind, createdAt])
+  @@map("plaza_posts")
+}
+
 model Student {
   id        String   @id @default(cuid())
   token     String   @unique @map("session_token")

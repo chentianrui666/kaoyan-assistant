@@ -38,8 +38,8 @@ export default async function CardPage({
   return (
     <main className="page page-narrow">
       <div className="row between" style={{ marginBottom: 12 }}>
-        <Link href="/plan" className="btn btn-sm">
-          ← 回到我的计划
+        <Link href="/" className="btn btn-sm">
+          ← 回到首页
         </Link>
         <span className="muted">公开页 · 不含联系方式</span>
       </div>

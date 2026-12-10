@@ -4,6 +4,7 @@ import { pageStudent } from "@/lib/auth";
 import { getHealth } from "@/lib/health";
 import { completion, nextAction, type HomeSnapshot } from "@/lib/rules/state";
 import { deadlineText, RESOURCE_KIND_LABEL } from "@/lib/rules/resource";
+import { PlanBoard } from "@/components/PlanBoard";
 
 export const dynamic = "force-dynamic";
 
@@ -284,77 +285,41 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <div className="home-split">
-        <section className="card card-pad">
-          <div className="row between">
-            <h2 className="section-title">最近的几件事</h2>
-            <Link href="/plan" className="btn btn-ghost btn-sm">
-              全部任务 →
-            </Link>
-          </div>
-          {tasks.filter((t) => t.status !== "DONE" && t.status !== "SKIPPED").length === 0 ? (
-            <p className="muted" style={{ marginTop: 12 }}>
-              还没有进行中的任务。{goal ? "去计划页把梯度表拆成任务。" : "先去定方向。"}
-            </p>
-          ) : (
-            <div style={{ marginTop: 8 }}>
-              {tasks
-                .filter((t) => t.status !== "DONE" && t.status !== "SKIPPED")
-                .slice(0, 4)
-                .map((t) => {
-                  const left = t.dueDate
-                    ? Math.ceil((t.dueDate.getTime() - Date.now()) / 86400000)
-                    : null;
-                  return (
-                    <div className="task-row" key={t.id}>
-                      <span className={`dot ${left !== null && left <= 3 ? "dot-warn" : ""}`} />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 13, lineHeight: 1.6 }}>{t.title}</div>
-                        <div className="muted" style={{ marginTop: 2 }}>
-                          {t.status === "DOING" ? "进行中" : "待办"}
-                          {left !== null ? ` · ${left < 0 ? "已超期" : `${left} 天后截止`}` : ""}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-            </div>
-          )}
-        </section>
+      {/* 我的计划已并入首页：梯度表 / 任务板 / 记录与卡片三个页签都在这里 */}
+      <PlanBoard />
 
-        <section className="card card-pad">
-          <div className="row between">
-            <h2 className="section-title">信息广场 · 快截止</h2>
-            <Link href="/plaza" className="btn btn-ghost btn-sm">
-              全部 →
-            </Link>
-          </div>
-          {resources.length === 0 ? (
-            <p className="muted" style={{ marginTop: 12 }}>
-              库里还没有信息。跑一次 <code>npm run db:seed</code>。
-            </p>
-          ) : (
-            <div style={{ marginTop: 8 }}>
-              {resources.map((r) => (
-                <div className="task-row" key={r.id}>
-                  <span
-                    className={`kind-tag kind-${r.kind}`}
-                    style={{ width: 32, height: 32, fontSize: 10 }}
-                  >
-                    {RESOURCE_KIND_LABEL[r.kind].slice(0, 1)}
-                  </span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, lineHeight: 1.5 }}>{r.title}</div>
-                    <div className="muted" style={{ marginTop: 2 }}>
-                      {r.organizer} · {deadlineText(r.deadline)}
-                    </div>
+      <section className="card card-pad" style={{ marginTop: 18 }}>
+        <div className="row between">
+          <h2 className="section-title">信息广场 · 快截止</h2>
+          <Link href="/plaza" className="btn btn-ghost btn-sm">
+            全部 →
+          </Link>
+        </div>
+        {resources.length === 0 ? (
+          <p className="muted" style={{ marginTop: 12 }}>
+            库里还没有信息。跑一次 <code>npm run db:seed</code>。
+          </p>
+        ) : (
+          <div style={{ marginTop: 8 }}>
+            {resources.map((r) => (
+              <div className="task-row" key={r.id}>
+                <span
+                  className={`kind-tag kind-${r.kind}`}
+                  style={{ width: 32, height: 32, fontSize: 10 }}
+                >
+                  {RESOURCE_KIND_LABEL[r.kind].slice(0, 1)}
+                </span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13, lineHeight: 1.5 }}>{r.title}</div>
+                  <div className="muted" style={{ marginTop: 2 }}>
+                    {r.organizer} · {deadlineText(r.deadline)}
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       <section className="card card-pad" style={{ marginTop: 14 }}>
         <div className="row between">
