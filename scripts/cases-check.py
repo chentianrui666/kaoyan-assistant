@@ -297,6 +297,65 @@ d = j(body) or {}
 mark("TC-15-1", s == 200 and d.get("ok") and d.get("db", {}).get("ok") and d.get("redis", {}).get("ok"), "库/向量索引/Redis 全绿")
 
 # ───────── 汇总 ─────────
+# ---------------- 可查验奖惩（v3.1）：上传 → 查验 → 入卡 → 删除 ----------------
+t9 = new_token()
+PDF = b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"
+BOUND = "----case" + uuid.uuid4().hex
+
+
+def mpart(name, value):
+    return (f'--{BOUND}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n').encode()
+
+
+def mfile(name, fname, ctype, data):
+    head = (
+        f'--{BOUND}\r\nContent-Disposition: form-data; name="{name}"; filename="{fname}"\r\n'
+        f"Content-Type: {ctype}\r\n\r\n"
+    ).encode()
+    return head + data + b"\r\n"
+
+
+def post_record(title="全国大学生数学建模竞赛 省级二等奖", day="2025-11-08", kind="AWARD",
+                fname="证书.pdf", ftype="application/pdf", data=PDF, with_file=True, tok=t9):
+    body = mpart("kind", kind) + mpart("title", title) + mpart("level", "省级") + mpart("occurredOn", day)
+    if with_file:
+        body += mfile("files", fname, ftype, data)
+    body += f"--{BOUND}--\r\n".encode()
+    return call("POST", "/api/records", raw=body, ctype="multipart/form-data; boundary=" + BOUND, token=tok)
+
+
+s, t, _ = post_record()
+rec = (j(t) or {}).get("data") or {}
+proof_url = ((rec.get("files") or [{}])[0]).get("url")
+mark("TC-17-1", s == 201 and bool(proof_url), f"上传带材料 HTTP {s}")
+
+s, t, hd = call("GET", proof_url or "/api/proofs/none", token=None)
+mark("TC-17-2", s == 200 and t.startswith("%PDF"), f"免登录查验 HTTP {s}")
+
+s, t, _ = post_record(title="没有材料的奖", with_file=False)
+mark("TC-17-3", s == 400, f"无材料 HTTP {s}")
+
+s, t, _ = post_record(title="超大材料", data=b"x" * (3 * 1024 * 1024 + 10))
+mark("TC-17-4", s == 400, f"单份 >3MB HTTP {s}")
+
+s, t, _ = post_record(title="还没发生的奖", day="2099-01-01")
+mark("TC-17-5", s == 400, f"未来日期 HTTP {s}")
+
+s, t, _ = call("POST", "/api/cards/generate", {}, token=t9)
+slug_new = ((j(t) or {}).get("data") or {}).get("shareSlug")
+s, t, _ = call("GET", "/api/cards/" + str(slug_new), token=None)
+cardd = (j(t) or {}).get("data") or {}
+recs = cardd.get("records") or []
+mark("TC-17-6", len(recs) == 1 and bool(((recs[0].get("files") or [{}])[0]).get("url")),
+     f"卡片含奖惩 {len(recs)} 条")
+
+s, t, _ = call("DELETE", "/api/records/" + str(rec.get("id")), token=new_token())
+mark("TC-17-7", s == 404, f"越权删他人奖惩 HTTP {s}")
+
+s, t, _ = call("DELETE", "/api/records/" + str(rec.get("id")), token=t9)
+s2, t2, _ = call("GET", proof_url or "/api/proofs/none", token=None)
+mark("TC-17-8", s == 200 and s2 == 404, f"删除后材料失效 HTTP {s2}")
+
 order = sorted(rows, key=lambda r: r[0])
 seen = {}
 for cid, st, note in order:

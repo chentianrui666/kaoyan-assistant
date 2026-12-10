@@ -13,6 +13,7 @@ import {
 import { buildPlan } from "../lib/rules/plan";
 import { tasksForPlan } from "../lib/rules/tasks";
 import { buildCard, cardSummary } from "../lib/rules/card";
+import { seedDemoRecords } from "./demo-records";
 import { REAL_BENCHMARKS_2026, VERIFIED_AT } from "./real-benchmarks";
 
 const prisma = new PrismaClient();
@@ -573,6 +574,7 @@ async function seedDemoStudent() {
     planItems: created.length,
     cardSlug: card.shareSlug,
     cardItems: cardItems.length,
+    records: await seedDemoRecords(prisma, student.id),
   };
 }
 
@@ -651,6 +653,8 @@ async function main() {
   await prisma.deliverable.deleteMany();
   await prisma.taskLog.deleteMany();
   await prisma.experienceCard.deleteMany();
+  await prisma.recordFile.deleteMany();
+  await prisma.studentRecord.deleteMany();
   await prisma.task.deleteMany();
   await prisma.planItem.deleteMany();
   await prisma.agentMessage.deleteMany();
@@ -675,7 +679,7 @@ async function main() {
 
   console.log(`广场自发帖 ${posts} 条`);
   console.log(`基准库 ${benchmarks} 条 / 信息广场 ${resources} 条 / 资料 ${kb.docs} 篇 ${kb.chunks} 片 / 题库 ${quiz} 道`);
-  console.log(`演示账号 token=${DEMO_TOKEN}，任务 ${demo.tasks} 条，梯度 ${demo.planItems} 条`);
+  console.log(`演示账号 token=${DEMO_TOKEN}，任务 ${demo.tasks} 条，梯度 ${demo.planItems} 条，奖惩 ${demo.records} 条`);
   console.log(`经历卡 /card/${demo.cardSlug}（${demo.cardItems} 条可公开记录）`);
 }
 

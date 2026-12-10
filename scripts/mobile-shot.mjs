@@ -68,6 +68,14 @@ if (process.env.TAB_COMPANY) {
   await new Promise((r) => setTimeout(r, 600));
 }
 
+// CLICK="#records .btn-primary"：点击某个元素再截图（用来截展开后的表单 / 抽屉）
+if (process.env.CLICK) {
+  await send("Runtime.evaluate", {
+    expression: `document.querySelector(${JSON.stringify(process.env.CLICK)})?.click()`,
+  });
+  await new Promise((r) => setTimeout(r, 600));
+}
+
 // SCROLL=1400：先往下滑，用来验证顶部导航是否吸住不消失
 if (process.env.SCROLL) {
   await send("Runtime.evaluate", {

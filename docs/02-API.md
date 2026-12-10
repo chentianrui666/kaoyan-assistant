@@ -135,8 +135,12 @@ MVP 只限模型相关端点，Redis 计数，滑动窗口：
 | 16 | POST | `/api/kb/query` | 资料库问答（**SSE 流式**） | 是 |
 | 17 | POST | `/api/cards/generate` | 聚合生成经历卡 | 是（写摘要） |
 | 18 | GET | `/api/cards/:id` | 读经历卡（公开，凭 slug） | 否 |
+| 19 | GET | `/api/records` | 我的奖惩列表 | 否 |
+| 20 | POST | `/api/records` | 上传奖惩记录 + 材料（multipart） | 否 |
+| 21 | DELETE | `/api/records/:id` | 删除我的奖惩（材料级联删） | 否 |
+| 22 | GET | `/api/proofs/:key` | 材料查验链接（公开，凭随机键） | 否 |
 
-18 个端点，6 个资源。**先做完 1–7、9–11、15、16 这 11 个就能演示**，其余是加分项。
+22 个端点，6 个资源。**先做完 1–7、9–11、15、16 这 11 个就能演示**，其余是加分项。
 
 ---
 
@@ -503,6 +507,64 @@ const rows = await prisma.$queryRaw`
 - `score < 0.5` 视为未命中 → 走降级：`pg_trgm` 模糊匹配 + 固定提示「资料库暂未覆盖，以下是通用建议」
 - Redis 缓存 key：`kb:q:{majorCode}:{sha1(question)}`，TTL 24h。演示时重复提问不会重复烧 token
 - 引用必须回传 `chunkId`，前端可跳到原文
+
+---
+
+### 2.9 可查验奖惩（v3.1）
+
+#### `GET /api/records`
+
+返回当前身份的奖惩列表（不含材料二进制，只给元信息与链接）：
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "id": "clr1",
+        "kind": "AWARD",
+        "title": "全国大学生数学建模竞赛 省级二等奖",
+        "issuer": "中国工业与应用数学学会",
+        "level": "省级",
+        "occurredOn": "2025-11-08",
+        "certNo": "MCM2025-JS-1837",
+        "summary": "三人队，负责建模与论文写作",
+        "source": "SELF_UPLOAD",
+        "files": [{ "id": "clf1", "fileName": "证书.pdf", "mimeType": "application/pdf", "size": 791, "url": "/api/proofs/7j4ae4…" }]
+      }
+    ],
+    "ready": true,
+    "limits": { "maxFiles": 2, "maxFileBytes": 3145728, "maxTotalBytes": 5242880, "mime": ["application/pdf", "image/jpeg", "image/png"] }
+  },
+  "meta": { "degraded": false, "source": "rule" }
+}
+```
+
+`ready=false` 表示当前环境还没跑 `student_records` 的迁移，页面显示「暂不可用」而不是 500。
+
+#### `POST /api/records`（`multipart/form-data`）
+
+| 字段 | 必填 | 规则 |
+|---|---|---|
+| `kind` | 是 | `AWARD` / `PENALTY` |
+| `title` | 是 | ≤ 80 字 |
+| `issuer` / `level` / `certNo` / `summary` | 否 | ≤ 60 / 枚举 / ≤ 40 / ≤ 300 字 |
+| `occurredOn` | 否 | `YYYY-MM-DD`，不得晚于今天（未来日期 400） |
+| `files` | **是** | PDF / JPG / PNG，最多 2 份，单份 ≤ 3MB，合计 ≤ 5MB |
+
+材料直接写 `record_files.data`（BYTEA），不落磁盘 —— 线上是只读文件系统，写 `public/uploads` 会 500。
+每条材料生成 28 位随机 `fileKey`，用于公开查验。
+
+#### `GET /api/proofs/:key`
+
+免登录（卡片是分享出去的，验材料不该先注册）。只回二进制 + `Content-Type` / `Content-Disposition: inline`，
+不做 HTML 渲染，带 `X-Content-Type-Options: nosniff`；记录删除后级联失效（404）。
+
+#### 为什么奖惩不进 `items`
+
+`items` 的语义是「有交付物 + 有对方确认」，`records` 的语义是「本人上传的材料」。
+两者可信度不同，接口与界面都分开返回、分开标注（`recordsNote` 明写「待回访核验」），
+不合并成一个数组，避免把最弱的证据标成最强的。
 
 ---
 

@@ -149,6 +149,74 @@ async function main() {
   const quiz = await api("/api/quiz?subject=MATH&limit=5");
   check("测验：抽题不泄露答案", quiz.status === 200 && !JSON.stringify(quiz.json).includes("explanation"));
 
+  // 奖惩记录：材料的「可查验」链路（上传 → 列表 → 公开链接 → 进经历卡 → 删除）
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/wFIAJ8AAAAASUVORK5CYII=",
+    "base64",
+  );
+  const mkRecord = (over: Record<string, string> = {}, withFile = true) => {
+    const fd = new FormData();
+    fd.append("kind", over.kind ?? "AWARD");
+    fd.append("title", over.title ?? "省级二等奖（冒烟）");
+    fd.append("level", over.level ?? "省级");
+    fd.append("occurredOn", over.occurredOn ?? "2025-11-08");
+    fd.append("certNo", over.certNo ?? "SMOKE-1");
+    if (withFile) fd.append("files", new Blob([new Uint8Array(png)], { type: "image/png" }), "证书.png");
+    return fetch(`${BASE}/api/records`, {
+      method: "POST",
+      headers: { "x-session-token": token },
+      body: fd,
+    });
+  };
+
+  const created = await mkRecord();
+  const createdJson: any = await created.json().catch(() => null);
+  const proofUrl = createdJson?.data?.files?.[0]?.url;
+  check("奖惩：上传带材料返回 201", created.status === 201, `status=${created.status}`);
+  check("奖惩：材料给出可查验链接", typeof proofUrl === "string" && proofUrl.startsWith("/api/proofs/"));
+
+  const proof = await fetch(`${BASE}${proofUrl}`);
+  check(
+    "奖惩：查验链接免登录可打开",
+    proof.status === 200 && (proof.headers.get("content-type") ?? "").includes("image/png"),
+    `status=${proof.status}`,
+  );
+
+  const noFile = await mkRecord({ title: "没有材料的奖" }, false);
+  check("反例：没有材料不许入卡", noFile.status === 400, `status=${noFile.status}`);
+
+  const future = await mkRecord({ title: "还没发生的奖", occurredOn: "2099-01-01" });
+  check("反例：未来日期被拒", future.status === 400, `status=${future.status}`);
+
+  const list = await api("/api/records");
+  check("奖惩：榜单里能读回这条", (list.json?.data?.items ?? []).length === 1, `count=${(list.json?.data?.items ?? []).length}`);
+
+  const cardRes = await api("/api/cards/generate", { method: "POST", body: "{}" });
+  const cardSlug = cardRes.json?.data?.shareSlug;
+  const cardRead = await fetch(`${BASE}/api/cards/${cardSlug}`);
+  const cardJson: any = await cardRead.json().catch(() => null);
+  check(
+    "奖惩：生成的经历卡带上奖惩与材料",
+    (cardJson?.data?.records ?? []).length === 1 && Boolean(cardJson?.data?.records?.[0]?.files?.[0]?.url),
+    `records=${(cardJson?.data?.records ?? []).length}`,
+  );
+
+  const foreignDel = await api(`/api/records/${createdJson?.data?.id}`, {
+    method: "DELETE",
+    token: `smoke-other-${Math.random().toString(36).slice(2, 8)}`,
+  });
+  check("反例：越权删别人的奖惩返回 404", foreignDel.status === 404, `status=${foreignDel.status}`);
+
+  const del = await api(`/api/records/${createdJson?.data?.id}`, { method: "DELETE" });
+  const after = await api("/api/records");
+  check(
+    "奖惩：删除后记录与材料一起消失",
+    del.status === 200 && (after.json?.data?.items ?? []).length === 0,
+    `status=${del.status}`,
+  );
+  const goneProof = await fetch(`${BASE}${proofUrl}`);
+  check("奖惩：删掉后材料链接失效", goneProof.status === 404, `status=${goneProof.status}`);
+
   console.log(`\n通过 ${pass} / ${pass + fail}`);
   if (failures.length) {
     console.log("失败项：");

@@ -535,6 +535,13 @@ export function PlanBoard() {
                 <p className="muted" style={{ marginTop: 4 }}>
                   只有「交了成果 + 有人确认」的才算数。缺哪一步，这里会直接写出来。
                 </p>
+                <p className="muted" style={{ marginTop: 4 }}>
+                  获奖与处分材料在{" "}
+                  <Link href="/me#records" style={{ textDecoration: "underline" }}>
+                    我的信息
+                  </Link>{" "}
+                  里自己上传，会随卡片一起展示，不用重新生成。
+                </p>
               </div>
               <button className="btn btn-primary" disabled={busy} onClick={() => void generateCard()}>
                 生成本期经历卡

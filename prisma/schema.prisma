@@ -35,11 +35,11 @@ datasource db {
 
 /// 任务类型。决定首页状态卡显示哪个按钮，也决定 ExperienceCard 的分组。
 enum TaskKind {
-  GPA         // 绩点：刷分、重修、选课
+  GPA // 绩点：刷分、重修、选课
   COMPETITION // 竞赛：数模、大创、蓝桥
-  RESEARCH    // 科研：进组、文献、实验
-  INTERNSHIP  // 实习：投递、面试、入职
-  MATERIAL    // 资料：真题、专业课、英语
+  RESEARCH // 科研：进组、文献、实验
+  INTERNSHIP // 实习：投递、面试、入职
+  MATERIAL // 资料：真题、专业课、英语
 }
 
 enum TaskStatus {
@@ -58,7 +58,7 @@ enum PlanTier {
 }
 
 enum GoalStatus {
-  DRAFT     // 对话中，尚未确认
+  DRAFT // 对话中，尚未确认
   CONFIRMED // 已确认，可生成任务
   ARCHIVED
 }
@@ -71,8 +71,8 @@ enum DegreeType {
 
 enum ResourceKind {
   COMPETITION // 赛事
-  RESEARCH    // 科研（课题组招募、开放课题）
-  INTERNSHIP  // 实习
+  RESEARCH // 科研（课题组招募、开放课题）
+  INTERNSHIP // 实习
 }
 
 /// 账号类型。测试版只有「学生 / 公司」两种，登录页二选一；
@@ -82,19 +82,26 @@ enum AccountType {
   COMPANY
 }
 
+/// 奖惩类型。奖与惩一起进经历卡，不裁剪、不隐藏 ——
+/// 「只展示好的一面」的卡在复试现场一问就露，可信度反而更低。
+enum RecordKind {
+  AWARD // 获奖 / 荣誉 / 奖学金
+  PENALTY // 处分 / 通报批评
+}
+
 /// 对话阶段。决定 Agent 的 system prompt 与可调用的工具集。
 enum AgentStage {
   ORIENTATION // 定方向：问年级/专业/绩点/地区，产出梯度表
-  QA          // 资料库问答
-  PLANNING    // 把梯度表拆成任务
+  QA // 资料库问答
+  PLANNING // 把梯度表拆成任务
 }
 
 /// 谁在确认。这是「证据」的可信度来源，也是最容易造假的一环。
 enum ConfirmerRole {
-  MENTOR     // 导师 / 课题组老师
-  TEACHER    // 任课老师 / 辅导员
+  MENTOR // 导师 / 课题组老师
+  TEACHER // 任课老师 / 辅导员
   ENTERPRISE // 企业 HR / 直属上级
-  ORGANIZER  // 赛事组委会
+  ORGANIZER // 赛事组委会
 }
 
 // ---------------------------------------------------------------------------
@@ -129,10 +136,10 @@ model Student {
   school    String?
   majorCode String?  @map("major_code") // 教育部专业代码，如 0812
   majorName String?  @map("major_name")
-  grade     Int?     // 入学年份，如 2024
-  gpa       Float?   // 4.0 制，当前最新
+  grade     Int? // 入学年份，如 2024
+  gpa       Float? // 4.0 制，当前最新
   gpaRank   String?  @map("gpa_rank") // "12/56"
-  region    String?  // 常驻地区，用于筛本地赛事与实习
+  region    String? // 常驻地区，用于筛本地赛事与实习
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -158,6 +165,7 @@ model Student {
   sessions AgentSession[]
   cards    ExperienceCard[]
   gpas     SemesterGpa[]
+  records  StudentRecord[]
 
   @@map("students")
 }
@@ -166,7 +174,7 @@ model Student {
 model SemesterGpa {
   id          String   @id @default(cuid())
   studentId   String   @map("student_id")
-  term        String   // "2025-2026-1"
+  term        String // "2025-2026-1"
   gpa         Float
   rank        String?
   creditTotal Float?   @map("credit_total")
@@ -186,13 +194,13 @@ model Goal {
   majorName  String     @map("major_name")
   degreeType DegreeType @default(ACADEMIC) @map("degree_type")
   examYear   Int        @map("exam_year") // 2028 表示 2027 年 12 月考
-  regions    String[]   // ["南京","上海"]
+  regions    String[] // ["南京","上海"]
   estScore   Int?       @map("est_score") // 学生自评初试分，规则层用它算 gap
   status     GoalStatus @default(DRAFT)
   createdAt  DateTime   @default(now()) @map("created_at")
   updatedAt  DateTime   @updatedAt @map("updated_at")
 
-  student   Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  student   Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
   planItems PlanItem[]
   tasks     Task[]
   sessions  AgentSession[]
@@ -214,8 +222,8 @@ model PlanItem {
   retestLine Int?     @map("retest_line") // 近三年最高复试线
   admitRatio Float?   @map("admit_ratio") // 报录比 = 报考/录取
   gapScore   Int?     @map("gap_score") // estScore - retestLine
-  gapReason  String?  @db.Text @map("gap_reason") // 模型措辞：差在哪一项
-  basis      Json?    // 规则层输入快照 {gpa, estScore, year, sourceIds[]}
+  gapReason  String?  @map("gap_reason") @db.Text // 模型措辞：差在哪一项
+  basis      Json? // 规则层输入快照 {gpa, estScore, year, sourceIds[]}
   sourceRefs String[] @map("source_refs") // 数据来源 URL，前端「看来源」用
   isRuleOnly Boolean  @default(false) @map("is_rule_only") // true = 降级路径产出
   createdAt  DateTime @default(now()) @map("created_at")
@@ -230,32 +238,32 @@ model PlanItem {
 /// [MVP-1] 院校专业基准库。这是整个产品的数据地基，
 /// 手工灌 20 所 × 3 年就够演示；sourceUrl 必填，答辩时老师第一个问这个。
 model Benchmark {
-  id         String  @id @default(cuid())
-  schoolCode String  @map("school_code")
-  schoolName String  @map("school_name")
+  id              String     @id @default(cuid())
+  schoolCode      String     @map("school_code")
+  schoolName      String     @map("school_name")
   /// 报考方向大类：0812 计算机学硕 / 0854 计算机专硕（电子信息） / 0802 机械
-  family     String  @default("0812")
-  majorCode  String  @map("major_code") // 真实六位专业代码，如 081200 / 085404
-  majorName  String  @map("major_name")
-  degreeType DegreeType @default(ACADEMIC) @map("degree_type")
-  year       Int     // 招生年份，如 2026
-  region     String? // 院校所在城市，用于「想去南京/上海」的过滤
-  retestLine Int?    @map("retest_line") // 进入复试总分要求
-  singleLine100 Int? @map("single_line_100") // 单科满分 100（政治 / 外语）最低分
-  singleLine150 Int? @map("single_line_150") // 单科满分 >100（数学 / 专业课）最低分
-  enrollPlan Int?    @map("enroll_plan") // 统考招生计划（不含推免）
-  recommendExempt Int? @map("recommend_exempt") // 推免人数
-  reexamCount Int?   @map("reexam_count") // 一志愿进复试人数
-  admitCount Int?    @map("admit_count") // 统考录取人数
-  admitMin   Int?    @map("admit_min") // 实际录取最低分
-  admitMax   Int?    @map("admit_max")
-  applicants Int?    // 报考人数
-  admits     Int?    // 录取人数
-  note       String? // 方向 / 单科口径补充说明
-  sourceUrl  String  @map("source_url")
-  sourceName String? @map("source_name") // 来源文件名称，界面直接展示
-  verifiedAt DateTime? @map("verified_at") // 人工核对日期，未核对为 null
-  createdAt  DateTime @default(now()) @map("created_at")
+  family          String     @default("0812")
+  majorCode       String     @map("major_code") // 真实六位专业代码，如 081200 / 085404
+  majorName       String     @map("major_name")
+  degreeType      DegreeType @default(ACADEMIC) @map("degree_type")
+  year            Int // 招生年份，如 2026
+  region          String? // 院校所在城市，用于「想去南京/上海」的过滤
+  retestLine      Int?       @map("retest_line") // 进入复试总分要求
+  singleLine100   Int?       @map("single_line_100") // 单科满分 100（政治 / 外语）最低分
+  singleLine150   Int?       @map("single_line_150") // 单科满分 >100（数学 / 专业课）最低分
+  enrollPlan      Int?       @map("enroll_plan") // 统考招生计划（不含推免）
+  recommendExempt Int?       @map("recommend_exempt") // 推免人数
+  reexamCount     Int?       @map("reexam_count") // 一志愿进复试人数
+  admitCount      Int?       @map("admit_count") // 统考录取人数
+  admitMin        Int?       @map("admit_min") // 实际录取最低分
+  admitMax        Int?       @map("admit_max")
+  applicants      Int? // 报考人数
+  admits          Int? // 录取人数
+  note            String? // 方向 / 单科口径补充说明
+  sourceUrl       String     @map("source_url")
+  sourceName      String?    @map("source_name") // 来源文件名称，界面直接展示
+  verifiedAt      DateTime?  @map("verified_at") // 人工核对日期，未核对为 null
+  createdAt       DateTime   @default(now()) @map("created_at")
 
   @@unique([schoolCode, majorCode, degreeType, year])
   @@index([family, year])
@@ -283,10 +291,10 @@ model Task {
   createdAt   DateTime   @default(now()) @map("created_at")
   updatedAt   DateTime   @updatedAt @map("updated_at")
 
-  student     Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  goal        Goal?         @relation(fields: [goalId], references: [id], onDelete: SetNull)
-  planItem    PlanItem?     @relation(fields: [planItemId], references: [id], onDelete: SetNull)
-  logs        TaskLog[]
+  student      Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  goal         Goal?         @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  planItem     PlanItem?     @relation(fields: [planItemId], references: [id], onDelete: SetNull)
+  logs         TaskLog[]
   deliverables Deliverable[]
 
   @@index([studentId, status, dueDate])
@@ -298,7 +306,7 @@ model TaskLog {
   id       String   @id @default(cuid())
   taskId   String   @map("task_id")
   note     String   @db.Text
-  minutes  Int?     // 本次投入分钟数
+  minutes  Int? // 本次投入分钟数
   loggedAt DateTime @default(now()) @map("logged_at")
 
   task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
@@ -312,7 +320,7 @@ model TaskLog {
 model Deliverable {
   id          String   @id @default(cuid())
   taskId      String   @map("task_id")
-  kind        String   // 报告/证书/代码/论文/截图
+  kind        String // 报告/证书/代码/论文/截图
   title       String
   fileUrl     String?  @map("file_url") // MVP：本地 /public/uploads，Phase2 换对象存储
   submittedAt DateTime @default(now()) @map("submitted_at")
@@ -328,13 +336,13 @@ model Deliverable {
 /// 计划书 2.3「六条规则」里至少三条落在这张表的写入约束上：
 /// 确认人必须独立于学生、确认时间必须晚于提交时间、同一交付物同一人只能确认一次。
 model Evidence {
-  id              String        @id @default(cuid())
-  deliverableId   String        @map("deliverable_id")
-  confirmerName   String        @map("confirmer_name")
-  confirmerRole   ConfirmerRole @map("confirmer_role")
-  confirmerContact String?      @map("confirmer_contact") // 手机/邮箱，用于事后回访核验
-  confirmedAt     DateTime      @default(now()) @map("confirmed_at")
-  remark          String?       @db.Text
+  id               String        @id @default(cuid())
+  deliverableId    String        @map("deliverable_id")
+  confirmerName    String        @map("confirmer_name")
+  confirmerRole    ConfirmerRole @map("confirmer_role")
+  confirmerContact String?       @map("confirmer_contact") // 手机/邮箱，用于事后回访核验
+  confirmedAt      DateTime      @default(now()) @map("confirmed_at")
+  remark           String?       @db.Text
 
   deliverable Deliverable @relation(fields: [deliverableId], references: [id], onDelete: Cascade)
 
@@ -350,7 +358,7 @@ model ExperienceCard {
   studentId  String    @map("student_id")
   title      String
   summary    String?   @db.Text
-  items      Json      // [{taskId,title,kind,period,evidence:{name,role},deliverableTitle}]
+  items      Json // [{taskId,title,kind,period,evidence:{name,role},deliverableTitle}]
   shareSlug  String    @unique @map("share_slug") // 无登录可查看的短链
   exportedAt DateTime? @map("exported_at")
   createdAt  DateTime  @default(now()) @map("created_at")
@@ -361,24 +369,71 @@ model ExperienceCard {
   @@map("experience_cards")
 }
 
+/// [MVP-1] 学生自己上传的奖惩记录。经历卡里的「可查验奖惩」只来自这张表。
+/// 与任务链的区别必须写清楚：任务要「交付物 + 第三方确认」才算数，
+/// 奖惩只有「本人上传的材料 + 可打开的查验链接」，
+/// 所以卡片上一律标「本人上传 · 待回访核验」，不许冒充已确认。
+/// 正式版接学校教务 / 学工接口后，把 source 从 SELF_UPLOAD 换成 SCHOOL_API 即可，
+/// 字段不用动（与 Student.token 换成学号是同一套思路）。
+model StudentRecord {
+  id         String     @id @default(cuid())
+  studentId  String     @map("student_id")
+  kind       RecordKind
+  title      String // 如「全国大学生数学建模竞赛 省级二等奖」
+  issuer     String? // 颁发 / 处理单位
+  level      String? // 院级 / 校级 / 市级 / 省级 / 国家级
+  occurredOn DateTime?  @map("occurred_on") // 获奖或处分的日期
+  certNo     String?    @map("cert_no") // 证书编号 / 文件号，便于对方按号查询
+  summary    String?    @db.Text
+  source     String     @default("SELF_UPLOAD") // SELF_UPLOAD / SCHOOL_API / ADMIN
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+
+  student Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  files   RecordFile[]
+
+  @@index([studentId, kind])
+  @@map("student_records")
+}
+
+/// 奖惩材料。二进制直接进库，不落盘：
+/// Netlify / Lambda 的文件系统只读，写 public/uploads 线上会直接 500（见交付物上传的降级分支）。
+/// 单份 ≤ 3MB、每条最多 2 份，够放「证书扫描件 + 公示名单截图」。
+/// fileKey 是随机串，拿到链接就能看 —— 分享出去的卡片本来就不需要登录，
+/// 但链接本身不可枚举，且不含姓名学号。
+model RecordFile {
+  id        String   @id @default(cuid())
+  recordId  String   @map("record_id")
+  fileName  String   @map("file_name")
+  mimeType  String   @map("mime_type")
+  size      Int
+  data      Bytes
+  fileKey   String   @unique @map("file_key")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  record StudentRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+
+  @@index([recordId])
+  @@map("record_files")
+}
+
 // ---------------------------------------------------------------------------
 // 三、信息广场
 // ---------------------------------------------------------------------------
-
 /// [MVP-1] 赛事 / 科研 / 实习。MVP 阶段手工录入 30 条种子数据。
 /// majorCodes 为空数组表示不限专业。
 model Resource {
   id         String       @id @default(cuid())
   kind       ResourceKind
   title      String
-  organizer  String?      // 主办方，可信度判断依据
+  organizer  String? // 主办方，可信度判断依据
   deadline   DateTime?    @map("deadline")
   startAt    DateTime?    @map("start_at")
   url        String
   tags       String[]
   majorCodes String[]     @map("major_codes")
-  region     String?      // 南京 / 全国 / 线上
-  source     String?      // 从哪抓的，人工录入填 "manual"
+  region     String? // 南京 / 全国 / 线上
+  source     String? // 从哪抓的，人工录入填 "manual"
   createdAt  DateTime     @default(now()) @map("created_at")
 
   @@index([kind, deadline])
@@ -430,15 +485,15 @@ model KbChunk {
 
 /// [MVP-1] 模拟测验题库。MVP 直接从种子数据录 14 道，不依赖模型生成。
 model QuizItem {
-  id           String  @id @default(cuid())
-  majorCode    String  @map("major_code")
+  id          String  @id @default(cuid())
+  majorCode   String  @map("major_code")
   /// 科目：MATH / ENGLISH / POLITICS / DS
-  subject      String  @default("MATH")
-  docId        String? @map("doc_id")
-  stem         String  @db.Text
-  options      Json    // ["A...", "B..."]
-  answer       String
-  explanation  String? @db.Text
+  subject     String  @default("MATH")
+  docId       String? @map("doc_id")
+  stem        String  @db.Text
+  options     Json // ["A...", "B..."]
+  answer      String
+  explanation String? @db.Text
 
   attempts QuizAttempt[]
 
@@ -474,7 +529,7 @@ model AgentSession {
   studentId String     @map("student_id")
   goalId    String?    @map("goal_id")
   stage     AgentStage @default(ORIENTATION)
-  slots     Json?      // 已收集槽位 {grade,major,gpa,regions,estScore}
+  slots     Json? // 已收集槽位 {grade,major,gpa,regions,estScore}
   createdAt DateTime   @default(now()) @map("created_at")
   endedAt   DateTime?  @map("ended_at")
 
@@ -492,9 +547,9 @@ model AgentSession {
 model AgentMessage {
   id        String   @id @default(cuid())
   sessionId String   @map("session_id")
-  role      String   // user / assistant / tool
+  role      String // user / assistant / tool
   content   String   @db.Text
-  citations Json?    // [{docId, chunkId, title, snippet}]
+  citations Json? // [{docId, chunkId, title, snippet}]
   toolCalls Json?    @map("tool_calls")
   modelUsed String?  @map("model_used")
   degraded  Boolean  @default(false)

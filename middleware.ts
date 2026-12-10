@@ -9,9 +9,10 @@ import { PROFILE_COOKIE, ROLE_COOKIE, TOKEN_COOKIE } from "./lib/session";
  * 放行的三类请求：
  *   - 登录页与登录 / 退出接口
  *   - 健康检查、分享出去的卡片页（外面的人点开链接不该先注册）
+ *   - 奖惩材料查验链接（卡片上的「查看材料」，键随机不可枚举）
  *   - 带 x-session-token 头的直连调用（自动化测试脚本与后续第三方接入）
  */
-const PUBLIC_PREFIX = ["/login", "/api/auth", "/api/health", "/api/cards", "/card"];
+const PUBLIC_PREFIX = ["/login", "/api/auth", "/api/health", "/api/cards", "/card", "/api/proofs"];
 const COMPANY_BLOCKED = ["/direction", "/plan"];
 
 export function middleware(req: NextRequest) {

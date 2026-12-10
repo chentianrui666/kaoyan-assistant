@@ -131,6 +131,13 @@ node scripts/tunnel.mjs 3000
   - `/agent` → `/direction`，首页主按钮与全部可见文案去掉 Agent
   - `/me` 可改资料，`PATCH /api/profile` 按角色限字段
   - `plaza_posts` 表 + `POST /api/plaza/posts`：学生发组队、公司发招聘，类型服务端判定
+- [x] 步骤 13 可查验奖惩（2026-12-10）
+  - `student_records` + `record_files`：材料 BYTEA 进库（线上只读文件系统，落盘会 500），单份 ≤3MB、每条 ≤2 份
+  - `/me` 新增「奖惩记录 · 可查验」：类型 / 级别 / 名称 / 单位 / 日期 / 编号 / 说明 + 手动上传材料，可删
+  - `/api/records`（GET/POST/DELETE）、`/api/proofs/[key]`（免登录查验，28 位随机键）
+  - 经历卡新增「奖惩记录」区：奖 / 惩分开底色，每条给「查看材料」，统一标「本人上传 · 待回访核验」
+  - 卡片只对 `items` 用快照、对 `records` 用实时查（奖惩随时能补，不必重新生成卡）
+  - 冒烟加 10 项（上传 / 免登录查验 / 无材料 / 未来日期 / 入卡 / 越权删 / 删除后失效），接口用例加 8 项
 
 ## 环境备忘
 
