@@ -191,22 +191,33 @@ model Benchmark {
   id         String  @id @default(cuid())
   schoolCode String  @map("school_code")
   schoolName String  @map("school_name")
-  majorCode  String  @map("major_code")
+  /// 报考方向大类：0812 计算机学硕 / 0854 计算机专硕（电子信息） / 0802 机械
+  family     String  @default("0812")
+  majorCode  String  @map("major_code") // 真实六位专业代码，如 081200 / 085404
   majorName  String  @map("major_name")
   degreeType DegreeType @default(ACADEMIC) @map("degree_type")
   year       Int     // 招生年份，如 2026
   region     String? // 院校所在城市，用于「想去南京/上海」的过滤
-  retestLine Int?    @map("retest_line") // 复试基本线
+  retestLine Int?    @map("retest_line") // 进入复试总分要求
+  singleLine100 Int? @map("single_line_100") // 单科满分 100（政治 / 外语）最低分
+  singleLine150 Int? @map("single_line_150") // 单科满分 >100（数学 / 专业课）最低分
+  enrollPlan Int?    @map("enroll_plan") // 统考招生计划（不含推免）
+  recommendExempt Int? @map("recommend_exempt") // 推免人数
+  reexamCount Int?   @map("reexam_count") // 一志愿进复试人数
+  admitCount Int?    @map("admit_count") // 统考录取人数
   admitMin   Int?    @map("admit_min") // 实际录取最低分
   admitMax   Int?    @map("admit_max")
   applicants Int?    // 报考人数
   admits     Int?    // 录取人数
+  note       String? // 方向 / 单科口径补充说明
   sourceUrl  String  @map("source_url")
+  sourceName String? @map("source_name") // 来源文件名称，界面直接展示
   verifiedAt DateTime? @map("verified_at") // 人工核对日期，未核对为 null
   createdAt  DateTime @default(now()) @map("created_at")
 
   @@unique([schoolCode, majorCode, degreeType, year])
-  @@index([majorCode, year])
+  @@index([family, year])
+  @@index([schoolCode, year])
   @@map("benchmarks")
 }
 

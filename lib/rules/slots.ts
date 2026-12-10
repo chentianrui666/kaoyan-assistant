@@ -78,6 +78,25 @@ function pickScore(text: string): number | undefined {
   return undefined;
 }
 
+/** 学硕 / 专硕的偏好：说了才记，没说就是不限，不追问 */
+function pickDegreePref(text: string): "ACADEMIC" | "PROFESSIONAL" | undefined {
+  if (/专硕|专业硕士|专业学位/.test(text)) return "PROFESSIONAL";
+  if (/学硕|学术硕士|学术型|读博|搞科研/.test(text)) return "ACADEMIC";
+  return undefined;
+}
+
+/** 学生自己讲的顾虑：只影响措辞，不参与分档与名额计算 */
+function pickConcerns(text: string): string[] {
+  const hits: string[] = [];
+  if (/跨考|转专业|跨专业/.test(text)) hits.push("跨考");
+  if (/数学(差|不好|弱)|数一|数二/.test(text)) hits.push("数学基础");
+  if (/只想上岸|求稳|稳一点|保底/.test(text)) hits.push("求稳");
+  if (/读博|科研|学术/.test(text)) hits.push("读博");
+  if (/就业|工作|实习/.test(text)) hits.push("就业");
+  if (/调剂/.test(text)) hits.push("接受调剂");
+  return hits;
+}
+
 /** 从一句话里尽可能抠出槽位；抠不到就保留旧值 */
 export function extractSlots(text: string, prev: Slots): Slots {
   const next: Slots = { ...prev };
@@ -96,6 +115,12 @@ export function extractSlots(text: string, prev: Slots): Slots {
   if (score !== undefined) {
     next.estScore = score;
     next.estScoreEstimated = false;
+  }
+  const degreePref = pickDegreePref(text);
+  if (degreePref) next.degreePref = degreePref;
+  const concerns = pickConcerns(text);
+  if (concerns.length) {
+    next.concerns = Array.from(new Set([...(next.concerns ?? []), ...concerns]));
   }
   return next;
 }
@@ -186,6 +211,7 @@ export function describeSlots(slots: Slots) {
         ? `绩点 ${slots.gpa}`
         : "分数未知",
   ];
+  if (slots.degreePref) parts.push(slots.degreePref === "ACADEMIC" ? "偏学硕" : "偏专硕");
   return parts.join(" · ");
 }
 
@@ -195,8 +221,16 @@ export function openingLine(): string {
 }
 
 /** 槽位齐了之后的过渡语，确定性文案，不靠模型也不会生硬 */
-export function readyLine(slots: Slots, count: number) {
+export function readyLine(slots: Slots, count: number, verifiedCount = 0) {
   const score = slots.estScore ?? 0;
   const est = slots.estScoreEstimated ? "（按绩点估的，后面可以改）" : "";
-  return `够了。按 ${slots.majorName ?? "你的专业"} · 估分 ${score}${est} · ${slots.regions?.join("、") ?? "不限地区"} 这个组合，我在库里翻到 ${count} 条可比的招生记录，按冲 / 稳 / 保排给你。`;
+  const pref =
+    slots.degreePref === "ACADEMIC" ? "，先给你排学硕" : slots.degreePref === "PROFESSIONAL" ? "，先给你排专硕" : "";
+  const dataNote =
+    verifiedCount > 0
+      ? `这些是 ${verifiedCount} 条 2026 年官方公示数据，每所都带复试线、单科线和统考名额`
+      : "这些是库里的历史数据";
+  return `够了。按 ${slots.majorName ?? "你的专业"} · 估分 ${score}${est} · ${
+    slots.regions?.join("、") ?? "不限地区"
+  } 这个组合，${dataNote}${pref}，按冲 / 稳 / 保排给你，每所都写清楚「要考到多少分、单科不能低于多少」。`;
 }

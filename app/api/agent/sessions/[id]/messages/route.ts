@@ -23,32 +23,50 @@ function names(list: { schoolName: string }[]) {
   return list.map((p) => p.schoolName).join("、");
 }
 
+function brief(p: PlanResult["tiers"]["REACH"][number]) {
+  const r = p.requirements;
+  const parts = [`复试线 ${p.retestLine}`, `按 ${r.targetScore} 准备`];
+  if (r.enrollPlan != null) parts.push(`统考 ${r.enrollPlan} 人`);
+  parts.push(`单科 ${r.singleLine100 ?? "—"} / ${r.singleLine150 ?? "—"}`);
+  if (!r.verified) parts.push("待核对");
+  return `  · ${p.schoolName}｜${p.majorName}｜${parts.join("｜")}`;
+}
+
 /** 规则版摘要：数值全部来自 plan，模型只可能改写句子 */
 function ruleSummary(plan: PlanResult, slots: Slots) {
   const lines: string[] = [];
   const est = plan.estScoreEstimated ? `${plan.estScore}（估）` : String(plan.estScore);
   lines.push(
-    `按 ${est} 分、${slots.regions?.join("、") ?? "不限地区"} 这个范围，我在库里找到 ${plan.coverage.found} 所可比院校，挑了 9 所分三档：`,
+    `按 ${est} 分、${slots.regions?.join("、") ?? "不限地区"} 这个范围，我扫到 ${plan.coverage.found} 个可报方向（其中 ${plan.coverage.verifiedCount} 个是 2026 年官方公示数据），挑了 ${Math.min(
+      9,
+      plan.coverage.found,
+    )} 个分三档：`,
   );
 
   (["REACH", "MATCH", "SAFE"] as Tier[]).forEach((t) => {
     const list = plan.tiers[t];
     if (list.length === 0) return;
-    lines.push(`· ${TIER_LABEL[t]}（${list.length} 所）：${names(list)}`);
+    lines.push(`${TIER_LABEL[t]}`);
+    for (const p of list) lines.push(brief(p));
   });
 
   const all = [...plan.tiers.REACH, ...plan.tiers.MATCH, ...plan.tiers.SAFE];
-  const easiest = [...all].sort((a, b) => b.gapScore - a.gapScore)[0];
-  const hardest = [...all].sort((a, b) => a.gapScore - b.gapScore)[0];
+  const tightest = [...all].sort((a, b) => a.targetGap - b.targetGap)[0];
+  const easiest = [...all].sort((a, b) => b.targetGap - a.targetGap)[0];
 
-  if (hardest && hardest.gapScore < 0) {
+  if (tightest && tightest.targetGap < 0) {
     lines.push(
-      `\n差距最大的是 ${hardest.schoolName}，比你估分高 ${Math.abs(hardest.gapScore)} 分。要冲它，先补数学和专业课，别先买一堆资料。`,
+      `\n最够不着的是 ${tightest.schoolName}：按 2026 年录取水位要考到 ${tightest.requirements.targetScore} 分，你还差 ${Math.abs(
+        tightest.targetGap,
+      )} 分。要冲它，先把数学和专业课补上。`,
     );
   }
   if (easiest) {
     lines.push(
-      `\n${easiest.schoolName} 高出你 ${Math.max(0, easiest.gapScore)} 分，适合当主攻或保底。右边每一条都能点开看复试线和来源。`,
+      `\n最稳的是 ${easiest.schoolName}：目标分 ${easiest.requirements.targetScore}，你比它高 ${Math.max(
+        0,
+        easiest.targetGap,
+      )} 分，可以当主攻或保底。`,
     );
   }
   if (plan.coverage.missingRegions.length) {
@@ -56,7 +74,7 @@ function ruleSummary(plan: PlanResult, slots: Slots) {
       `\n注意：${plan.coverage.missingRegions.join("、")} 在库里还没有对应院校，这几所是按其他地区的院校补的。`,
     );
   }
-  lines.push(`\n下一步：点「把梯度表拆成任务」，我把这 9 所变成 12 周能做完的事。`);
+  lines.push(`\n每一条都写了「复试线 / 建议目标分 / 统考名额 / 单科线」，点进去还能看到来源公示文件。`);
   return lines.join("\n");
 }
 
@@ -137,6 +155,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const goalData = {
     majorCode: filled.majorCode ?? "0812",
     majorName: filled.majorName ?? "计算机科学与技术",
+    degreeType:
+      filled.degreePref === "PROFESSIONAL"
+        ? ("PROFESSIONAL" as const)
+        : ("ACADEMIC" as const),
     examYear,
     regions: filled.regions ?? ["全国"],
     estScore: filled.estScore ?? null,
@@ -153,6 +175,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     regions: goal.regions,
     estScore: goal.estScore ?? 300,
     estScoreEstimated: filled.estScoreEstimated,
+    degreePref: filled.degreePref ?? null,
   });
 
   if (!computed.ok) {
@@ -172,7 +195,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     });
   }
 
-  const base = `${readyLine(filled, computed.count)}\n\n${ruleSummary(computed.plan, filled)}`;
+  const base = `${readyLine(filled, computed.count, computed.plan.coverage.verifiedCount)}\n\n${ruleSummary(
+    computed.plan,
+    filled,
+  )}`;
   const phrased = await phrase(computed.plan, filled, base);
 
   const saved = await prisma.agentMessage.create({

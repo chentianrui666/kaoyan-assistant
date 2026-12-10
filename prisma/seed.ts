@@ -12,6 +12,7 @@ import {
 import { buildPlan } from "../lib/rules/plan";
 import { tasksForPlan } from "../lib/rules/tasks";
 import { buildCard, cardSummary } from "../lib/rules/card";
+import { REAL_BENCHMARKS_2026, VERIFIED_AT } from "./real-benchmarks";
 
 const prisma = new PrismaClient();
 
@@ -30,94 +31,39 @@ const inDays = (n: number) => {
   return d;
 };
 
-const SCHOOLS = [
-  { code: "10288", name: "南京理工大学", region: "南京", base: 340, apps: 620, admits: 78, site: "https://www.njust.edu.cn" },
-  { code: "10293", name: "南京邮电大学", region: "南京", base: 325, apps: 700, admits: 95, site: "https://www.njupt.edu.cn" },
-  { code: "10300", name: "南京信息工程大学", region: "南京", base: 315, apps: 520, admits: 80, site: "https://www.nuist.edu.cn" },
-  { code: "10291", name: "南京工业大学", region: "南京", base: 305, apps: 420, admits: 70, site: "https://www.njtech.edu.cn" },
-  { code: "10299", name: "江苏大学", region: "镇江", base: 295, apps: 380, admits: 85, site: "https://www.ujs.edu.cn" },
-  { code: "11117", name: "扬州大学", region: "扬州", base: 290, apps: 300, admits: 70, site: "https://www.yzu.edu.cn" },
-  { code: "10304", name: "南通大学", region: "南通", base: 283, apps: 220, admits: 55, site: "https://www.ntu.edu.cn" },
-  { code: "10292", name: "常州大学", region: "常州", base: 280, apps: 180, admits: 50, site: "https://www.cczu.edu.cn" },
-  { code: "10285", name: "苏州大学", region: "苏州", base: 335, apps: 560, admits: 72, site: "https://www.suda.edu.cn" },
-  { code: "10295", name: "江南大学", region: "无锡", base: 325, apps: 480, admits: 68, site: "https://www.jiangnan.edu.cn" },
-  { code: "10336", name: "杭州电子科技大学", region: "杭州", base: 320, apps: 610, admits: 90, site: "https://www.hdu.edu.cn" },
-  { code: "10337", name: "浙江工业大学", region: "杭州", base: 310, apps: 520, admits: 85, site: "https://www.zjut.edu.cn" },
-  { code: "10359", name: "合肥工业大学", region: "合肥", base: 330, apps: 580, admits: 80, site: "https://www.hfut.edu.cn" },
-  { code: "10357", name: "安徽大学", region: "合肥", base: 305, apps: 470, admits: 90, site: "https://www.ahu.edu.cn" },
-  { code: "10403", name: "南昌大学", region: "南昌", base: 300, apps: 500, admits: 95, site: "https://www.ncu.edu.cn" },
-  { code: "10290", name: "中国矿业大学", region: "徐州", base: 290, apps: 400, admits: 88, site: "https://www.cumt.edu.cn" },
-  { code: "10386", name: "福州大学", region: "福州", base: 315, apps: 460, admits: 76, site: "https://www.fzu.edu.cn" },
-  { code: "11287", name: "南京审计大学", region: "南京", base: 283, apps: 200, admits: 45, site: "https://www.nau.edu.cn" },
-  // 南京补足到 13 所：保证「冲稳保各 3 所」在单城市筛选下也成立（estScore≈307 时三档都有货）
-  { code: "10294", name: "河海大学", region: "南京", base: 330, apps: 560, admits: 82, site: "https://www.hhu.edu.cn" },
-  { code: "10319", name: "南京师范大学", region: "南京", base: 318, apps: 610, admits: 90, site: "https://www.njnu.edu.cn" },
-  { code: "10316", name: "中国药科大学", region: "南京", base: 308, apps: 340, admits: 62, site: "https://www.cpu.edu.cn" },
-  { code: "10307", name: "南京农业大学", region: "南京", base: 302, apps: 380, admits: 75, site: "https://www.njau.edu.cn" },
-  { code: "10327", name: "南京财经大学", region: "南京", base: 296, apps: 260, admits: 55, site: "https://www.nufe.edu.cn" },
-  { code: "10298", name: "南京林业大学", region: "南京", base: 290, apps: 240, admits: 58, site: "https://www.njfu.edu.cn" },
-  { code: "10315", name: "南京中医药大学", region: "南京", base: 286, apps: 220, admits: 50, site: "https://www.njucm.edu.cn" },
-  { code: "11276", name: "南京工程学院", region: "南京", base: 279, apps: 160, admits: 48, site: "https://www.njit.edu.cn" },
-  // 上海补到 9 所：长三角是常见目标地区，且保证 302 分左右三档各满 3 所
-  { code: "10251", name: "华东理工大学", region: "上海", base: 330, apps: 560, admits: 80, site: "https://www.ecust.edu.cn" },
-  { code: "10280", name: "上海大学", region: "上海", base: 325, apps: 640, admits: 88, site: "https://www.shu.edu.cn" },
-  { code: "10255", name: "东华大学", region: "上海", base: 320, apps: 420, admits: 72, site: "https://www.dhu.edu.cn" },
-  { code: "10252", name: "上海理工大学", region: "上海", base: 310, apps: 450, admits: 75, site: "https://www.usst.edu.cn" },
-  { code: "10278", name: "上海师范大学", region: "上海", base: 300, apps: 520, admits: 85, site: "https://www.shnu.edu.cn" },
-  { code: "10254", name: "上海海事大学", region: "上海", base: 305, apps: 300, admits: 70, site: "https://www.shmtu.edu.cn" },
-  { code: "10264", name: "上海海洋大学", region: "上海", base: 288, apps: 260, admits: 60, site: "https://www.shou.edu.cn" },
-  { code: "10256", name: "上海电力大学", region: "上海", base: 285, apps: 230, admits: 55, site: "https://www.shiep.edu.cn" },
-  { code: "10856", name: "上海工程技术大学", region: "上海", base: 284, apps: 240, admits: 58, site: "https://www.sues.edu.cn" },
-  // 985 梯队：没有这一段，「冲」档永远是空的（最高线 340 < 估分 330 时算不出 REACH）。
-  // 分数线按自划线院校近年公开复试基本线的量级取值，verifiedAt 仍为 null（待人工核实）。
-  { code: "10284", name: "南京大学", region: "南京", base: 375, apps: 1180, admits: 62, site: "https://www.nju.edu.cn" },
-  { code: "10286", name: "东南大学", region: "南京", base: 355, apps: 980, admits: 88, site: "https://www.seu.edu.cn" },
-  { code: "10246", name: "复旦大学", region: "上海", base: 370, apps: 1320, admits: 55, site: "https://www.fudan.edu.cn" },
-  { code: "10248", name: "上海交通大学", region: "上海", base: 380, apps: 1450, admits: 58, site: "https://www.sjtu.edu.cn" },
-  { code: "10247", name: "同济大学", region: "上海", base: 350, apps: 1020, admits: 76, site: "https://www.tongji.edu.cn" },
-  { code: "10269", name: "华东师范大学", region: "上海", base: 345, apps: 860, admits: 84, site: "https://www.ecnu.edu.cn" },
-  { code: "10335", name: "浙江大学", region: "杭州", base: 380, apps: 1560, admits: 66, site: "https://www.zju.edu.cn" },
-  { code: "10358", name: "中国科学技术大学", region: "合肥", base: 370, apps: 1240, admits: 60, site: "https://www.ustc.edu.cn" },
-];
-
-const MAJORS = [
-  { code: "0812", name: "计算机科学与技术", lineDelta: 0, admitFactor: 1, appFactor: 1 },
-  { code: "0854", name: "电子信息", lineDelta: -15, admitFactor: 1.6, appFactor: 1.5 },
-  { code: "0802", name: "机械工程", lineDelta: -30, admitFactor: 1.15, appFactor: 0.7 },
-];
-
+/**
+ * 基准库：只灌 2026 年真实公示数据（见 real-benchmarks.ts）。
+ * 不再按「学校 × 专业」机械铺满 —— 学校不招这个专业就不生成，
+ * 分数线、单科线、统考名额、推免人数全部来自公示原件。
+ */
 async function seedBenchmarks() {
-  const years = [2024, 2025, 2026];
-  const rows: Prisma.BenchmarkCreateManyInput[] = [];
+  const data: Prisma.BenchmarkCreateManyInput[] = REAL_BENCHMARKS_2026.map((b) => ({
+    schoolCode: b.schoolCode,
+    schoolName: b.schoolName,
+    family: b.family,
+    majorCode: b.majorCode,
+    majorName: b.majorName,
+    degreeType: b.degreeType === "PROFESSIONAL" ? DegreeType.PROFESSIONAL : DegreeType.ACADEMIC,
+    year: 2026,
+    region: b.region,
+    retestLine: b.retestLine,
+    singleLine100: b.singleLine100,
+    singleLine150: b.singleLine150,
+    enrollPlan: b.enrollPlan,
+    recommendExempt: b.recommendExempt,
+    reexamCount: b.reexamCount,
+    admitCount: b.admitCount,
+    admitMin: b.admitMin,
+    applicants: b.applicants,
+    admits: b.admitCount,
+    note: b.note,
+    sourceUrl: b.sourceUrl,
+    sourceName: b.sourceName,
+    verifiedAt: VERIFIED_AT,
+  }));
 
-  for (const s of SCHOOLS) {
-    for (const m of MAJORS) {
-      years.forEach((year, idx) => {
-        const line = s.base + m.lineDelta - (years.length - 1 - idx) * 6;
-        const admits = Math.round(s.admits * m.admitFactor);
-        const applicants = Math.round(s.apps * m.appFactor);
-        rows.push({
-          schoolCode: s.code,
-          schoolName: s.name,
-          majorCode: m.code,
-          majorName: m.name,
-          degreeType: m.code === "0854" ? DegreeType.PROFESSIONAL : DegreeType.ACADEMIC,
-          year,
-          region: s.region,
-          retestLine: line,
-          admitMin: line + 4,
-          admitMax: line + 42,
-          applicants,
-          admits,
-          sourceUrl: s.site,
-          verifiedAt: null,
-        });
-      });
-    }
-  }
-
-  await prisma.benchmark.createMany({ data: rows });
-  return rows.length;
+  await prisma.benchmark.createMany({ data });
+  return data.length;
 }
 
 async function seedResources() {
@@ -386,24 +332,40 @@ async function seedDemoStudent() {
     },
   });
 
-  // 与线上 computeAndSavePlan 用同一套取数口径（专业 + 目标地区），
+  // 与线上 computeAndSavePlan 用同一套取数口径（方向大类 + 目标地区），
   // 不要写死学校白名单：写死会让「冲」档永远为空，和线上行为不一致。
   const rows = await prisma.benchmark.findMany({
-    where: { majorCode: "0812", region: { in: ["南京", "上海"] } },
+    where: { family: "0812", region: { in: ["南京", "上海"] } },
   });
-  const plan = buildPlan(330, rows.map((r) => ({
-    schoolCode: r.schoolCode,
-    schoolName: r.schoolName,
-    majorCode: r.majorCode,
-    majorName: r.majorName,
-    year: r.year,
-    retestLine: r.retestLine,
-    admitMin: r.admitMin,
-    admitMax: r.admitMax,
-    applicants: r.applicants,
-    admits: r.admits,
-    sourceUrl: r.sourceUrl,
-  })));
+  const plan = buildPlan(
+    330,
+    rows.map((r) => ({
+      schoolCode: r.schoolCode,
+      schoolName: r.schoolName,
+      family: r.family,
+      majorCode: r.majorCode,
+      majorName: r.majorName,
+      degreeType: r.degreeType,
+      year: r.year,
+      region: r.region,
+      retestLine: r.retestLine,
+      singleLine100: r.singleLine100,
+      singleLine150: r.singleLine150,
+      enrollPlan: r.enrollPlan,
+      recommendExempt: r.recommendExempt,
+      reexamCount: r.reexamCount,
+      admitCount: r.admitCount,
+      admitMin: r.admitMin,
+      admitMax: r.admitMax,
+      applicants: r.applicants,
+      admits: r.admits,
+      note: r.note,
+      sourceUrl: r.sourceUrl,
+      sourceName: r.sourceName,
+      verifiedAt: r.verifiedAt,
+    })),
+    { degreePref: "ACADEMIC" },
+  );
 
   const tierEnum: Record<string, PlanTier> = {
     REACH: PlanTier.REACH,
@@ -420,12 +382,23 @@ async function seedDemoStudent() {
           schoolCode: e.schoolCode,
           schoolName: e.schoolName,
           majorName: e.majorName,
-          tier: tierEnum[e.tier],
+          tier: tierEnum[t],
           retestLine: e.retestLine,
           admitRatio: e.admitRatio,
           gapScore: e.gapScore,
           gapReason: e.gapReason,
-          basis: { estScore: 330, gpa: 3.42, year: e.latestYear },
+          basis: {
+            estScore: 330,
+            gpa: 3.42,
+            year: e.latestYear,
+            majorCode: e.majorCode,
+            degreeType: e.degreeType,
+            targetGap: e.targetGap,
+            requirementLines: e.requirementLines,
+            riskNotes: e.riskNotes,
+            requirements: e.requirements,
+            filledFrom: e.filledFrom ?? null,
+          },
           sourceRefs: e.sourceRefs,
           isRuleOnly: true,
         },

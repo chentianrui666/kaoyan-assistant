@@ -37,6 +37,11 @@ await send("Emulation.setDeviceMetricsOverride", {
   mobile: true,
 });
 await send("Page.enable");
+// DEMO_LOGIN=1：先走一次 /api/demo/login 把演示账号的 cookie 拿到，再截目标页
+if (process.env.DEMO_LOGIN) {
+  await send("Page.navigate", { url: BASE + "/api/demo/login" });
+  await new Promise((r) => setTimeout(r, 2000));
+}
 await send("Page.navigate", { url: BASE + path });
 await new Promise((r) => setTimeout(r, 3500));
 

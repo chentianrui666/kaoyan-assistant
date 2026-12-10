@@ -4,7 +4,7 @@
  * 运行：node node_modules/tsx/dist/cli.mjs scripts/rules-check.ts
  */
 import { nextAction, type HomeSnapshot } from "../lib/rules/state";
-import { tierOf } from "../lib/rules/plan";
+import { buildPlan, tierOf } from "../lib/rules/plan";
 import { tasksForPlan } from "../lib/rules/tasks";
 import { buildCard } from "../lib/rules/card";
 
@@ -108,6 +108,51 @@ const card = buildCard([
 ]);
 check("TC-09-1 只收 1 条进卡", card.items.length === 1, card.items.length);
 check("TC-09-1 skipped 2 条且各有原因", card.skipped.length === 2 && card.skipped.every((s) => Boolean(s.reason)), JSON.stringify(card.skipped.map((s) => s.reason)));
+
+// ── 2026-12 新增：真实数据下的「考上的要求」────────────────────────────
+const realRow = {
+  schoolCode: "10288",
+  schoolName: "南京理工大学",
+  family: "0854",
+  majorCode: "085404",
+  majorName: "计算机技术（专硕）",
+  degreeType: "PROFESSIONAL",
+  year: 2026,
+  retestLine: 360,
+  admitMin: 361,
+  admitMax: null,
+  applicants: null,
+  admits: 88,
+  enrollPlan: 88,
+  reexamCount: 123,
+  admitCount: 88,
+  singleLine100: 35,
+  singleLine150: 53,
+  sourceUrl: "https://gs.njust.edu.cn/",
+  sourceName: "南京理工大学研究生院 2026 复试线",
+  verifiedAt: new Date("2026-12-10"),
+};
+const realPlan = buildPlan(330, [realRow]);
+const realEntry = [...realPlan.tiers.REACH, ...realPlan.tiers.MATCH, ...realPlan.tiers.SAFE][0];
+
+check("TC-04-7 目标分按录取最低分留余量", realEntry.requirements.targetScore === 369, realEntry.requirements.targetScore);
+check(
+  "TC-04-8 要求清单含单科线与名额",
+  realEntry.requirementLines.some((l) => l.includes("单科")) &&
+    realEntry.requirementLines.some((l) => l.includes("统考名额")),
+  realEntry.requirementLines.length,
+);
+check("TC-04-9 差额复试探算成风险提示", realEntry.riskNotes.some((n) => n.includes("复试")), JSON.stringify(realEntry.riskNotes));
+check("TC-04-10 有核对日期才算已核对", realEntry.requirements.verified === true, String(realEntry.requirements.verified));
+
+const noVerify = buildPlan(330, [{ ...realRow, verifiedAt: null }]);
+const noVerifyEntry = [...noVerify.tiers.REACH, ...noVerify.tiers.MATCH, ...noVerify.tiers.SAFE][0];
+check("TC-04-11 未核对记录标待核对", noVerifyEntry.requirements.verified === false, String(noVerifyEntry.requirements.verified));
+
+check("TC-04-12 估分不够时讲清差多少分", realEntry.gapReason.includes("差 30 分"), realEntry.gapReason.slice(0, 40));
+
+const emptyPlan = buildPlan(330, []);
+check("TC-04-13 空库不编院校", [emptyPlan.tiers.REACH, emptyPlan.tiers.MATCH, emptyPlan.tiers.SAFE].every((t) => t.length === 0));
 
 console.log(`\n通过 ${pass} / ${total}`);
 process.exit(pass === total ? 0 : 1);

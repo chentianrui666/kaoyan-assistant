@@ -58,19 +58,36 @@ export async function GET(req: Request) {
         }
       : null,
     planItems: goal
-      ? goal.planItems.map((p) => ({
-          id: p.id,
-          schoolCode: p.schoolCode,
-          schoolName: p.schoolName,
-          majorName: p.majorName,
-          tier: p.tier,
-          retestLine: p.retestLine,
-          admitRatio: p.admitRatio,
-          gapScore: p.gapScore,
-          gapReason: p.gapReason,
-          sourceRefs: p.sourceRefs,
-          hasTasks: tasks.some((t) => t.planItemId === p.id),
-        }))
+      ? goal.planItems.map((p) => {
+          const basis = (p.basis ?? {}) as {
+            requirements?: Record<string, unknown>;
+            requirementLines?: string[];
+            riskNotes?: string[];
+            targetGap?: number;
+            majorCode?: string;
+            degreeType?: string | null;
+            filledFrom?: string | null;
+          };
+          return {
+            id: p.id,
+            schoolCode: p.schoolCode,
+            schoolName: p.schoolName,
+            majorName: p.majorName,
+            tier: p.tier,
+            retestLine: p.retestLine,
+            admitRatio: p.admitRatio,
+            gapScore: p.gapScore,
+            gapReason: p.gapReason,
+            sourceRefs: p.sourceRefs,
+            requirements: basis.requirements ?? null,
+            requirementLines: basis.requirementLines ?? [],
+            riskNotes: basis.riskNotes ?? [],
+            targetGap: basis.targetGap ?? null,
+            degreeType: basis.degreeType ?? null,
+            filledFrom: basis.filledFrom ?? null,
+            hasTasks: tasks.some((t) => t.planItemId === p.id),
+          };
+        })
       : [],
     tasks: tasks.map((t) => ({
       id: t.id,

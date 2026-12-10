@@ -5,6 +5,22 @@ import { useEffect, useMemo, useState } from "react";
 
 type Tier = "REACH" | "MATCH" | "SAFE";
 
+type Requirements = {
+  targetScore: number;
+  retestLine: number;
+  singleLine100: number | null;
+  singleLine150: number | null;
+  enrollPlan: number | null;
+  recommendExempt: number | null;
+  admitMin: number | null;
+  admitRatio: number | null;
+  reexamRatio: number | null;
+  verified: boolean;
+  sourceName: string | null;
+  sourceUrl: string;
+  note: string | null;
+};
+
 type PlanItem = {
   id: string;
   schoolName: string;
@@ -15,6 +31,12 @@ type PlanItem = {
   gapScore: number | null;
   gapReason: string | null;
   sourceRefs: string[];
+  requirements: Requirements | null;
+  requirementLines: string[];
+  riskNotes: string[];
+  targetGap: number | null;
+  degreeType: string | null;
+  filledFrom: Tier | null;
   hasTasks: boolean;
 };
 
@@ -384,13 +406,43 @@ export default function PlanPage() {
                           {p.gapScore !== null ? `${p.gapScore > 0 ? "+" : ""}${p.gapScore}` : "—"}
                         </span>
                       </div>
-                      <div className="tier-meta">
+                      <p className="muted" style={{ marginTop: 2, fontSize: 12 }}>
+                        {p.majorName}
+                        {p.degreeType ? ` · ${p.degreeType === "PROFESSIONAL" ? "专硕" : "学硕"}` : ""}
+                      </p>
+                      <div className="tier-meta" style={{ marginTop: 6 }}>
                         <span>复试线 {p.retestLine ?? "—"}</span>
-                        <span>报录比 {p.admitRatio ?? "—"}</span>
+                        <span>目标 {p.requirements?.targetScore ?? "—"}</span>
+                        <span>
+                          {p.requirements?.enrollPlan != null
+                            ? `统考 ${p.requirements.enrollPlan} 人`
+                            : "统考名额未公布"}
+                        </span>
                         {p.hasTasks ? <span className="chip chip-brand">已拆任务</span> : null}
-                        <span className="chip chip-warn">待核对</span>
+                        {p.filledFrom ? (
+                          <span className="chip">从{TIER_LABEL[p.filledFrom]}档补</span>
+                        ) : null}
+                        <span className={p.requirements?.verified ? "chip chip-ok" : "chip chip-warn"}>
+                          {p.requirements?.verified ? "已核对 2026" : "待核对"}
+                        </span>
                       </div>
-                      <p className="muted" style={{ marginTop: 6, lineHeight: 1.7 }}>
+                      {p.requirementLines.length > 0 ? (
+                        <ul className="req-list">
+                          {p.requirementLines.slice(0, 4).map((line, i) => (
+                            <li key={i}>{line}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      {p.riskNotes.length > 0 ? (
+                        <div className="tier-meta" style={{ marginTop: 6 }}>
+                          {p.riskNotes.map((n, i) => (
+                            <span key={i} className="chip chip-danger">
+                              {n}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                      <p className="muted" style={{ marginTop: 8, lineHeight: 1.7 }}>
                         {p.gapReason}
                       </p>
                       {p.sourceRefs.length > 0 ? (
@@ -399,9 +451,9 @@ export default function PlanPage() {
                           target="_blank"
                           rel="noreferrer"
                           className="muted"
-                          style={{ textDecoration: "underline" }}
+                          style={{ textDecoration: "underline", fontSize: 12 }}
                         >
-                          看来源
+                          来源：{p.requirements?.sourceName ?? "查看公示"}
                         </a>
                       ) : null}
                     </label>

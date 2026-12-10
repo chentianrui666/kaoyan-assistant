@@ -141,8 +141,11 @@ say("大三，计算机，绩点 3.5，想去南京", t5, sid5)
 s, body, _ = call("GET", "/api/plan", token=t5)
 plan = (j(body) or {}).get("data") or {}
 items = plan.get("planItems") or []
+# 2026-12 起基准库换成真实公示数据：报录比只有部分学校公布，不再强制要求，
+# 改为要求「复试线 + 建议目标分 + 来源链接」三件齐全（都比报录比更关键）。
 full = all(
-    it.get("retestLine") is not None and it.get("admitRatio") is not None
+    it.get("retestLine") is not None
+    and (it.get("requirements") or {}).get("targetScore") is not None
     and it.get("gapScore") is not None and it.get("sourceRefs")
     for it in items
 )

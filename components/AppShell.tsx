@@ -45,7 +45,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
       {children}
       <footer className="footer">
-        研途 · 考研助手 · 本地演示版 · 院校分数为人工整理的演示样例，界面标注「待核对」，正式版需接入研招网核对
+        研途 · 考研助手 · 招生数据取自各校研究生院 2026 年复试线与报考录取公示（核对日期 2026-12-10），
+        每条可点开来源；未核对的记录会标「待核对」
       </footer>
 
       {/* 移动端底部导航：窄屏隐藏顶部链接，改用固定底栏，五个入口一屏可见 */}

@@ -21,6 +21,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     majorCode: goal.majorCode,
     regions: goal.regions,
     estScore: goal.estScore ?? 300,
+    degreePref: goal.degreeType === "PROFESSIONAL" ? "PROFESSIONAL" : "ACADEMIC",
   });
 
   if (!result.ok) {
