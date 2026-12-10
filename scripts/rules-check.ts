@@ -4,7 +4,8 @@
  * 运行：node node_modules/tsx/dist/cli.mjs scripts/rules-check.ts
  */
 import { nextAction, type HomeSnapshot } from "../lib/rules/state";
-import { buildPlan, tierOf } from "../lib/rules/plan";
+import { buildPlan, requirementForRow, tierOf } from "../lib/rules/plan";
+import { compareFacts, intentOf, schoolsIn, scoreClaims, unverifiedClaims, type Fact } from "../lib/agent/format";
 import { tasksForPlan } from "../lib/rules/tasks";
 import { buildCard } from "../lib/rules/card";
 import { resolveFamily } from "../lib/rules/slots";
@@ -227,6 +228,62 @@ const allowed = new Set(["3", "2", "1", "2025", "2024", "11", "8", "20", "5"]);
 check("TC-18-10 有国家级字样但没国家级奖项 → 判为编造", !factsHold("荣获国家级一等奖 2 项", exportStats, allowed));
 check("TC-18-11 出现事实之外的数字 → 判为编造", !factsHold("累计获奖 9 项", exportStats, allowed));
 check("TC-18-12 只用事实数字的概述可通过", factsHold("共 3 条记录，获奖 2 项、处分 1 项。", exportStats, allowed));
+
+// ---------------------------------------------------------------------------
+// TC-19 助手（工具循环 / 意图 / 数字核验）——纯函数部分
+// ---------------------------------------------------------------------------
+const knownSchools = [
+  "南京理工大学",
+  "南京邮电大学",
+  "南京航空航天大学",
+  "河海大学",
+  "南京师范大学",
+  "南京信息工程大学",
+  "上海大学",
+  "上海理工大学",
+];
+
+const two = schoolsIn("南邮和南航哪个好考？", knownSchools);
+check("TC-19-1 简称能对上全名（南邮 / 南航）", two.length === 2 && two[0] === "南京邮电大学" && two[1] === "南京航空航天大学", two.join(","));
+check("TC-19-2 提到两所学校判为「对比」", intentOf("南邮和南航哪个好考？", two) === "COMPARE");
+check("TC-19-3 提到一所学校判为「问某校」", intentOf("南京理工大学要考多少分", ["南京理工大学"]) === "SCHOOL");
+check("TC-19-4 「帮我排」判为出梯度表", intentOf("帮我排一版冲稳保", []) === "PLAN");
+check("TC-19-5 复习方法类判为经验型问题", intentOf("数学不好先复习什么", []) === "ADVICE");
+
+const claims = scoreClaims("复试线 340，专业课考 408，2026 年");
+check("TC-19-6 科目代码 408 与年份不算分数", claims.length === 1 && claims[0] === 340, claims.join(","));
+check("TC-19-7 回答里的分数都有出处 → 不标记", unverifiedClaims("按 352 分准备，线 340", [340, 352]).length === 0);
+check("TC-19-8 数据外的分数被标出来", unverifiedClaims("按 360 分准备", [340, 352]).join(",") === "360");
+
+const factA: Fact = {
+  schoolName: "南京邮电大学", majorName: "计算机科学与技术", year: 2026,
+  retestLine: 303, targetScore: 315, singleLine100: 35, singleLine150: 53,
+  enrollPlan: 28, recommendExempt: 33, admitCount: 28, reexamCount: null,
+  reexamRatio: null, exemptShare: 0.5, admitRatio: 10.4, verified: true,
+  sourceName: "南邮研究生院", sourceUrl: "https://example.edu/1",
+};
+const factB: Fact = { ...factA, schoolName: "南京航空航天大学", majorName: "软件工程", retestLine: 340, targetScore: 352, enrollPlan: 15, recommendExempt: null, exemptShare: null, admitRatio: null };
+
+const cmp = compareFacts([factA, factB])!;
+check("TC-19-9 对比给出线差（37 分）", cmp.deltas.some((d) => d.includes("37")));
+check("TC-19-10 对比结论提到名额代价", cmp.judgement.includes("15") && cmp.judgement.includes("名额"));
+check("TC-19-11 只有一所学校时不做对比", compareFacts([factA]) === null);
+
+const njuptRow = {
+  schoolCode: "10293", schoolName: "南京邮电大学", family: "0812", majorCode: "081201",
+  majorName: "计算机科学与技术", degreeType: "ACADEMIC", year: 2026, region: "南京",
+  retestLine: 303, singleLine100: 35, singleLine150: 53, enrollPlan: 28,
+  recommendExempt: 33, reexamCount: null, admitCount: 28, admitMin: 315, admitMax: null,
+  applicants: 292, admits: 28, note: null, sourceUrl: "https://example.edu/1",
+  sourceName: "南邮研究生院", verifiedAt: new Date("2026-06-01"),
+};
+const req = requirementForRow(njuptRow as never)!;
+check(
+  "TC-19-12 推免占比按「统考 + 推免」算（28+33 → 54%，不是 118%）",
+  req.requirements.exemptShare !== null && Math.abs(req.requirements.exemptShare - 0.5) < 0.06,
+  String(req.requirements.exemptShare),
+);
+check("TC-19-13 建议目标分不低于复试线", req.requirements.targetScore >= req.requirements.retestLine);
 
 console.log(`\n通过 ${pass} / ${total}`);
 process.exit(pass === total ? 0 : 1);

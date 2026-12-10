@@ -76,6 +76,19 @@ if (process.env.CLICK) {
   await new Promise((r) => setTimeout(r, 600));
 }
 
+// CLICK_TEXT="南邮和南航哪个好考？"：按按钮文字点（聊天示例按钮用这个）
+if (process.env.CLICK_TEXT) {
+  await send("Runtime.evaluate", {
+    expression: `(() => {
+      const t = ${JSON.stringify(process.env.CLICK_TEXT)};
+      const btn = [...document.querySelectorAll("button")].find((b) => (b.textContent || "").includes(t));
+      if (btn) { btn.click(); return "clicked"; }
+      return "not-found";
+    })()`,
+  });
+  await new Promise((r) => setTimeout(r, Number(process.env.WAIT_MS || 6000)));
+}
+
 // SCROLL=1400：先往下滑，用来验证顶部导航是否吸住不消失
 if (process.env.SCROLL) {
   await send("Runtime.evaluate", {

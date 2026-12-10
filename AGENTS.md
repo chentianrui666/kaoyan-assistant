@@ -35,6 +35,8 @@
 - 数据库连接串只从环境变量读；`.env`（Prisma CLI）与 `.env.local`（Next.js）保持一致
 - 会话 cookie 名集中在 `lib/session.ts`（`ky_token` 身份、`ky_profile` 已登录、`ky_role` 角色），
   Route Handler 文件里不许再 `export` 自定义常量（Next 只允许导出 HTTP 方法与固定字段）
+- 助手的能力边界写在代码里：可调工具只有 `lib/agent/tools.ts` 的 6 个，参数按白名单收窄；
+  模型只能通过 `lib/llm.ts` 的 `chat` / `chatWithTools` 调用，Route Handler 里不许直接 fetch 模型网关
 - 未登录访问页面由 `middleware.ts` 拦到 `/login`，接口返回 401；
   分享出去的 `/card/*` 与 `/api/health` 必须保持免登录可看
 
@@ -127,6 +129,8 @@ node scripts/tunnel.mjs 3000
 - 资料库以公共课为主（数学 / 英语 / 政治 + 数据结构），不绑定单一专业。
 - 演示数据集中在 3 个专业代码：0812 计算机、0854 电子信息、0802 机械工程。
 - 基准库只收 8 所院校（南京 6 + 上海 2）34 条 2026 公示数据；单城市覆盖有限，冲稳保可能不足 9 条，按相邻档补并标注来源档位。
+- 助手不是「填槽机器人」：查什么由模型判断（6 个白名单工具、最多 4 轮），能查什么由代码决定；
+  数字只从 `benchmarks` 与规则层来，回答里数据外的分数要标「这是我推的」；无 Key 时切成规则模式并明示。
 
 ## 进度
 
@@ -165,6 +169,14 @@ node scripts/tunnel.mjs 3000
     响应 `private, no-store` + `X-Robots-Tag: noindex`（含姓名与联系方式）
   - `/me` 奖惩卡片右上角「一键导出」（无记录置灰）；公司账号 400、未登录 401、未迁移 503
   - 规则用例加 12 项（含 HTML 转义与编造拦截）、冒烟加 6 项、接口用例 TC-18-1~8
+
+- [x] 步骤 15 助手改成工具调用循环（2026-12-10）
+  - 根因：`.env.local` 的 `LLM_API_KEY` 只有引号（长度 2），模型一次没调用过，线上全是模板
+  - 新增 `lib/agent/`：tools（6 个工具）/ loop（最多 4 轮）/ prompt（工作方式而非格式）/ format（意图·对比·核验）/ fallback（无 Key 规则引擎）/ mock-model（LLM_MOCK=1 验循环）
+  - `POST /messages` 改为「抽槽位（只作已知信息）→ 助手循环」，`done` 事件加 `trace` / `planReady` / `unverified`，trace 落 `agent_messages.tool_calls`
+  - 修 bug：推免占比分母改为「统考名额 + 推免」（南邮 28+33 → 54%，原来显示 100%）
+  - 界面：每条回答下「它做了：…」+ 规则模式说明条 + 侧栏「可以这样问」
+  - 回归：规则 52、冒烟 39、接口 57、链路 11；诚实记录：真实模型未实测，用 LLM_MOCK 验证多轮调用
 
 ## 环境备忘
 

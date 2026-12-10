@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
-type Msg = { id: string; role: string; content: string };
+type Msg = { id: string; role: string; content: string; trace?: string[] };
 
 type Slots = {
   grade?: number;
@@ -19,14 +19,15 @@ type Slots = {
 async function readSse(
   res: Response,
   onDelta: (t: string) => void,
-): Promise<{ planReady: boolean; quickReplies: string[]; degraded: boolean }> {
+): Promise<{ planReady: boolean; quickReplies: string[]; degraded: boolean; trace: string[] }> {
   const reader = res.body?.getReader();
-  if (!reader) return { planReady: false, quickReplies: [], degraded: true };
+  if (!reader) return { planReady: false, quickReplies: [], degraded: true, trace: [] };
   const decoder = new TextDecoder();
   let buf = "";
   let planReady = false;
   let quickReplies: string[] = [];
   let degraded = true;
+  let trace: string[] = [];
 
   while (true) {
     const { done, value } = await reader.read();
@@ -58,6 +59,7 @@ async function readSse(
           planReady = Boolean(d.planReady);
           quickReplies = d.quickReplies ?? [];
           degraded = Boolean(d.degraded);
+          trace = Array.isArray(d.trace) ? (d.trace as string[]) : [];
         } catch {
           /* 忽略 */
         }
@@ -65,7 +67,7 @@ async function readSse(
       idx = buf.indexOf("\n\n");
     }
   }
-  return { planReady, quickReplies, degraded };
+  return { planReady, quickReplies, degraded, trace };
 }
 
 export default function DirectionPage() {
@@ -76,6 +78,7 @@ export default function DirectionPage() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [planReady, setPlanReady] = useState(false);
+  const [ruleMode, setRuleMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -140,6 +143,10 @@ export default function DirectionPage() {
       });
       setQuickReplies(result.quickReplies);
       setPlanReady(result.planReady);
+      setRuleMode(result.degraded);
+      setMessages((m) =>
+        m.map((x) => (x.id === aiId ? { ...x, trace: result.trace } : x)),
+      );
 
       const sres = await fetch(`/api/agent/sessions/${sessionId}`);
       if (sres.ok) {
@@ -180,7 +187,7 @@ export default function DirectionPage() {
             <span className="eyebrow">定方向</span>
             <h1 style={{ marginTop: 8 }}>先聊四句，再看该冲哪儿。</h1>
             <p>
-              不用填表。你怎么说都行，比如「大二，计算机，绩点 3.4，想去南京上海」——一句话给我四个信息，我直接出表。
+              不用填表。一句话给我年级、专业、地区、分数，我就出表；也可以直接问「南邮和南航哪个好考」「某校要考多少分」，我先去查公示数据再答。
             </p>
           </div>
         </div>
@@ -201,13 +208,21 @@ export default function DirectionPage() {
             ) : null}
 
             {messages.map((m) => (
-              <div
-                key={m.id}
-                className={`bubble ${m.role === "user" ? "bubble-user" : "bubble-ai"}`}
-              >
-                {m.content || (busy ? "…" : "")}
-              </div>
+              <Fragment key={m.id}>
+                <div className={`bubble ${m.role === "user" ? "bubble-user" : "bubble-ai"}`}>
+                  {m.content || (busy ? "…" : "")}
+                </div>
+                {m.role !== "user" && m.trace && m.trace.length > 0 ? (
+                  <div className="chat-trace">它做了：{m.trace.join(" → ")}</div>
+                ) : null}
+              </Fragment>
             ))}
+
+            {ruleMode ? (
+              <div className="chat-mode">
+                规则模式：这次没走模型，回答由院校库 + 规则层合成。数字仍来自 2026 年公示数据，判断只到「门槛 + 代价」这一层。
+              </div>
+            ) : null}
 
             {planReady ? (
               <div className="notice" style={{ alignSelf: "stretch" }}>
@@ -238,7 +253,7 @@ export default function DirectionPage() {
             <textarea
               className="textarea"
               style={{ minHeight: 40, height: 40, padding: "9px 12px" }}
-              placeholder="比如：大二，计算机，绩点 3.4，想去南京或上海"
+              placeholder="说情况，或直接问哪所好考"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => {
@@ -273,12 +288,28 @@ export default function DirectionPage() {
           </div>
 
           <div className="card card-pad">
+            <h2 className="section-title">可以这样问</h2>
+            <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
+              {[
+                "南邮和南航哪个好考？",
+                "南京理工大学要考多少分",
+                "我数学不好，先复习什么",
+                "帮我排一版冲稳保",
+              ].map((t) => (
+                <button key={t} className="btn btn-sm" style={{ justifyContent: "flex-start" }} onClick={() => void send(t)}>
+                  {t}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="card card-pad">
             <h2 className="section-title">这一步背后的规则</h2>
             <ul style={{ marginTop: 8, paddingLeft: 16, fontSize: 12, lineHeight: 2, color: "var(--ink-2)" }}>
-              <li>四个必填项齐了立刻出表，不让你等第六轮；</li>
-              <li>冲 / 稳 / 保由代码按差距分算，模型只负责把话说顺；</li>
-              <li>每档最多 3 所，不够从相邻档补，补的会标出来；</li>
-              <li>查不到的专业直接说查不到，不编分数线。</li>
+              <li>它会自己决定查什么：院校库、两校对比、单校要求、梯度表、资料库；</li>
+              <li>分档与目标分一律由规则层算，模型只负责挑和讲；</li>
+              <li>回答里出现的分数要能在查询结果里找到，找不到会被标「这是推的」；</li>
+              <li>查不到就说查不到，不编分数线、不拿别的学校凑数。</li>
             </ul>
           </div>
         </aside>

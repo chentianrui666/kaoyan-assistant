@@ -221,17 +221,27 @@ MVP 只限模型相关端点，Redis 计数，滑动窗口：
 
 响应：`Content-Type: text/event-stream`，见第 3 节。
 
-**槽位提取与终止条件**（写在服务端，不要交给模型判断）：
+**服务端做什么、模型做什么**（v3.3 起）：
 
-| 槽位 | 必填 | 来源 |
+| 环节 | 谁做 | 说明 |
 |---|---|---|
-| `grade` | 是 | 学生表达或档案 |
-| `majorCode` | 是 | 档案或学生表达 |
-| `gpa` | 是 | 档案或学生表达 |
-| `regions` | 是 | 学生表达 |
-| `estScore` | 否 | 缺省时按 gpa 线性映射估一个，并在结果里标注「估」 |
+| 抽槽位（年级 / 专业 / 地区 / 分数） | 服务端规则 | 只用于「已经知道什么」和快捷按钮，**不决定回答**；缺省估分按绩点线性映射并标「估」 |
+| 判断这句话问什么、要查什么 | 模型（可选 6 个工具） | 最多 4 轮工具调用；无 Key 时换成规则引擎，用同一批工具 |
+| 分数线 / 名额 / 单科线 / 目标分 | 工具 + 规则层 | 一律读 `benchmarks` 与 `lib/rules/plan.ts`，模型不许自报 |
+| 分档（冲 / 稳 / 保）与入库 | 服务端 | `build_plan` 工具内部就是 `computeAndSavePlan`，落库后返回 `planReady: true` |
+| 事后核验 | 服务端 | 回答里的三位数分数必须出现在本轮工具返回里，否则在正文末尾标注「这是我推的」 |
+| 六轮兜底 | 服务端 | 第 6 轮还没齐，不再追问，用缺省值排一版并标「估」 |
 
-四个必填齐了 → 服务端强制进入「出梯度表」分支，**不再让模型自由聊天**。这是防止对话无限绕圈的唯一办法：模型可以问得漂亮，但什么时候停由代码决定。
+可用工具（白名单写死，参数按白名单收窄）：
+
+| 工具 | 参数 | 返回 |
+|---|---|---|
+| `read_profile` | — | 档案 + 上次目标 + 已有梯度表条数 |
+| `query_benchmarks` | `family?` `region?` `school?` `minLine?` `maxLine?` `limit?` | 2026 公示行（复试线 / 单科线 / 统考名额 / 推免 / 进复试与录取人数 / 来源） |
+| `compare_schools` | `schools` `family?` | 逐校事实 + 线差 / 名额差 / 推免占比 + 判断依据 |
+| `explain_requirements` | `school` `family?` | 「考上的要求」逐条 + 风险 + 来源 |
+| `build_plan` | `family?` `regions?` `estScore?` `degreePref?` | 三档梯度表 + 每校目标分与风险，落库 |
+| `search_resources` | `query` `subject?` | 资料库命中片段（向量优先，关键词兜底） |
 
 #### `GET /api/agent/sessions/:id`
 
@@ -638,8 +648,22 @@ event: citation
 data: {"docId":"kd1","chunkId":"kc12","title":"408 复习指南","snippet":"树与二叉树……"}
 
 event: done
-data: {"messageId":"cm9","degraded":false,"modelUsed":"glm-4-flash","latencyMs":1840}
+data: {
+  "messageId": "cm9",
+  "degraded": false,
+  "modelUsed": "glm-4-flash",
+  "latencyMs": 1840,
+  "trace": ["读了你的档案", "比了 2 所学校"],
+  "planReady": false,
+  "goalId": null,
+  "quickReplies": ["大一", "大二", "大三", "大四"],
+  "unverified": []
+}
 ```
+
+- `trace`：本轮按顺序调过哪些工具，前端直接显示成一行「它做了：…」，也随消息落库（`agent_messages.tool_calls`）。
+- `unverified`：回答里出现、但工具数据里没有的分数。非空表示这段是推的，正文末尾会附一句提醒。
+- `modelUsed` 为 `null` + `degraded: true` 表示全程规则引擎（没配 Key 或模型超时），前端必须显示「规则模式」。
 
 错误时：
 
@@ -654,7 +678,7 @@ data: {"code":"MODEL_TIMEOUT","message":"模型响应超时","fallback":true}
 
 - 用 `ReadableStream` + `text/event-stream`，不要用第三方 SDK 的 helper
 - 每 15 秒发一次 `: ping` 注释行，防代理超时断流
-- 模型调用包一层 `AbortController`，8 秒无首个 token 就中止并降级
+- 模型调用包一层 `AbortController`：单轮问答 20 秒、导出概述 8 秒；超时即降级到规则引擎，不报错
 - 服务端在流结束后才写库，避免半截消息
 
 ---

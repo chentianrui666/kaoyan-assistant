@@ -97,10 +97,17 @@ function aggregate(rows: BenchmarkRow[], estScore: number): Aggregated[] {
       latest.reexamCount != null && admitCount != null && admitCount > 0
         ? round1(latest.reexamCount / admitCount)
         : null;
+    // 推免占比的分母是「招生计划总量 = 统考名额 + 推免名额」。
+    // 不能拿推免人数去除统考录取人数：南邮 2026 计算机推免 33、统考 28，
+    // 除出来是 118%，一眼就能看出算错了。
+    const totalPlan =
+      enroll != null && latest.recommendExempt != null ? enroll + latest.recommendExempt : null;
     const exemptShare =
-      latest.recommendExempt != null && admitCount != null && admitCount > 0
-        ? round1(Math.min(1, latest.recommendExempt / admitCount))
-        : null;
+      latest.recommendExempt != null && totalPlan != null && totalPlan > 0
+        ? round1(Math.min(1, latest.recommendExempt / totalPlan))
+        : latest.recommendExempt != null && admitCount != null && admitCount > 0
+          ? round1(Math.min(1, latest.recommendExempt / admitCount))
+          : null;
 
     const targetScore = targetScoreOf(latest, retestLine);
     const gap = estScore - retestLine;
@@ -165,7 +172,7 @@ function riskNotes(a: Aggregated): string[] {
     notes.push(`统考只招 ${a.enrollPlan} 人，一个名额的波动就会改变结果`);
   }
   if (a.exemptShare != null && a.exemptShare >= 0.4) {
-    notes.push(`推免占了 ${Math.round(a.exemptShare * 100)}%，留给统考的名额被压得比较狠`);
+    notes.push(`推免占了招生计划的 ${Math.round(a.exemptShare * 100)}%，留给统考的名额被压得比较狠`);
   }
   if (a.reexamRatio != null && a.reexamRatio >= 1.35) {
     const cut = Math.round(((a.reexamRatio - 1) / a.reexamRatio) * 100);
@@ -316,5 +323,27 @@ export function buildPlan(estScore: number, rows: BenchmarkRow[], opts: BuildOpt
       missingRegions: [],
       verifiedCount,
     },
+  };
+}
+
+/**
+ * 单条（或同一院校同一方向的多条）记录 → 「考上的要求」。
+ * 复用它内部同一套聚合与文案，避免助手另写一套算法导致和梯度表对不上。
+ */
+export function requirementForRow(row: BenchmarkRow, estScore = 0) {
+  const agg = aggregate([row], estScore)[0];
+  if (!agg) return null;
+  return {
+    schoolName: agg.schoolName,
+    majorName: agg.majorName,
+    degreeType: agg.degreeType,
+    year: agg.latestYear,
+    tier: agg.tier,
+    gap: agg.gap,
+    targetGap: estScore - agg.targetScore,
+    requirements: requirementsOf(agg),
+    requirementLines: requirementLines(agg),
+    riskNotes: riskNotes(agg),
+    advice: advice(agg, estScore),
   };
 }

@@ -22,6 +22,22 @@ function check(name: string, ok: boolean, detail?: string) {
   }
 }
 
+/** SSE 是切片推送的，直接对整段 includes 会被切断；这里按 delta 拼回正文 */
+function sseText(raw: string) {
+  let out = "";
+  for (const line of raw.split("\n")) {
+    if (!line.startsWith("data:")) continue;
+    const payload = line.slice(5).trim();
+    if (!payload.startsWith("{") || !payload.includes('"delta"')) continue;
+    try {
+      out += (JSON.parse(payload) as { delta?: string }).delta ?? "";
+    } catch {
+      /* 半截 JSON 丢掉 */
+    }
+  }
+  return out;
+}
+
 async function api(
   path: string,
   init: RequestInit & { token?: string } = {},
@@ -254,6 +270,47 @@ async function main() {
   );
   const goneProof = await fetch(`${BASE}${proofUrl}`);
   check("奖惩：删掉后材料链接失效", goneProof.status === 404, `status=${goneProof.status}`);
+
+  // 5. 助手：会自己决定查什么、比什么（不是只会按顺序问四个问题）
+  const s2 = await api("/api/agent/sessions", { method: "POST", body: "{}" });
+  const sid2 = s2.json?.data?.id;
+  const cmpMsg = await api(`/api/agent/sessions/${sid2}/messages`, {
+    method: "POST",
+    body: JSON.stringify({ content: "南邮和南航哪个好考？" }),
+  });
+  check(
+    "助手：两校对比会去查库并给出数字",
+    cmpMsg.status === 200 && sseText(cmpMsg.text).includes("南京邮电大学") && sseText(cmpMsg.text).includes("复试线"),
+    `status=${cmpMsg.status}`,
+  );
+  check("助手：回答里标明本轮做了什么", cmpMsg.text.includes('"trace":["比了 2 所学校"]'));
+  check("助手：无 Key 时如实标规则模式", cmpMsg.text.includes('"degraded":true'));
+
+  const reqMsg = await api(`/api/agent/sessions/${sid2}/messages`, {
+    method: "POST",
+    body: JSON.stringify({ content: "南京理工大学要考多少分？" }),
+  });
+  const reqText = sseText(reqMsg.text);
+  check(
+    "助手：单校问「要考多少分」给的是要求清单",
+    reqText.includes("建议按") && reqText.includes("单科") && reqMsg.text.includes('"trace":["算了 2 条要求"]'),
+    reqText.slice(0, 40),
+  );
+
+  const resMsg = await api(`/api/agent/sessions/${sid2}/messages`, {
+    method: "POST",
+    body: JSON.stringify({ content: "数学真题怎么用？" }),
+  });
+  check("助手：问资料会去查资料库（不是凭空报书名）", resMsg.text.includes("查资料库"));
+
+  const advMsg = await api(`/api/agent/sessions/${sid2}/messages`, {
+    method: "POST",
+    body: JSON.stringify({ content: "我数学不好，还来得及吗？" }),
+  });
+  check(
+    "助手：经验型问题给可执行建议，不编分数",
+    advMsg.status === 200 && sseText(advMsg.text).includes("规则模式"),
+  );
 
   console.log(`\n通过 ${pass} / ${pass + fail}`);
   if (failures.length) {
