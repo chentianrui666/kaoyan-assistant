@@ -7,6 +7,7 @@ import { nextAction, type HomeSnapshot } from "../lib/rules/state";
 import { buildPlan, tierOf } from "../lib/rules/plan";
 import { tasksForPlan } from "../lib/rules/tasks";
 import { buildCard } from "../lib/rules/card";
+import { resolveFamily } from "../lib/rules/slots";
 
 let pass = 0;
 let total = 0;
@@ -152,6 +153,14 @@ check("TC-04-11 未核对记录标待核对", noVerifyEntry.requirements.verifie
 check("TC-04-12 估分不够时讲清差多少分", realEntry.gapReason.includes("差 30 分"), realEntry.gapReason.slice(0, 40));
 
 const emptyPlan = buildPlan(330, []);
+check(
+  "TC-04-14 说专硕切到 0854",
+  resolveFamily("0812", "PROFESSIONAL") === "0854",
+  resolveFamily("0812", "PROFESSIONAL"),
+);
+check("TC-04-15 没说学位保持 0812", resolveFamily("0812") === "0812", resolveFamily("0812"));
+check("TC-04-16 机械不受学位偏好影响", resolveFamily("0802", "PROFESSIONAL") === "0802", resolveFamily("0802", "PROFESSIONAL"));
+
 check("TC-04-13 空库不编院校", [emptyPlan.tiers.REACH, emptyPlan.tiers.MATCH, emptyPlan.tiers.SAFE].every((t) => t.length === 0));
 
 console.log(`\n通过 ${pass} / ${total}`);

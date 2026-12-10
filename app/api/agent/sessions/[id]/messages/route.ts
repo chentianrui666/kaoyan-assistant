@@ -7,6 +7,7 @@ import {
   fillDefaults,
   nextQuestion,
   readyLine,
+  resolveFamily,
   slotsReady,
   type Slots,
 } from "@/lib/rules/slots";
@@ -56,14 +57,14 @@ function ruleSummary(plan: PlanResult, slots: Slots) {
 
   if (tightest && tightest.targetGap < 0) {
     lines.push(
-      `\n最够不着的是 ${tightest.schoolName}：按 2026 年录取水位要考到 ${tightest.requirements.targetScore} 分，你还差 ${Math.abs(
+      `\n最够不着的是 ${tightest.schoolName} ${tightest.majorName}：按 2026 年录取水位要考到 ${tightest.requirements.targetScore} 分，你还差 ${Math.abs(
         tightest.targetGap,
       )} 分。要冲它，先把数学和专业课补上。`,
     );
   }
   if (easiest) {
     lines.push(
-      `\n最稳的是 ${easiest.schoolName}：目标分 ${easiest.requirements.targetScore}，你比它高 ${Math.max(
+      `\n最稳的是 ${easiest.schoolName} ${easiest.majorName}：目标分 ${easiest.requirements.targetScore}，你比它高 ${Math.max(
         0,
         easiest.targetGap,
       )} 分，可以当主攻或保底。`,
@@ -74,6 +75,19 @@ function ruleSummary(plan: PlanResult, slots: Slots) {
       `\n注意：${plan.coverage.missingRegions.join("、")} 在库里还没有对应院校，这几所是按其他地区的院校补的。`,
     );
   }
+
+  // 学生自己讲的顾虑：只用事实回应，不替他做决定
+  const concerns = slots.concerns ?? [];
+  if (concerns.includes("求稳")) {
+    lines.push(`\n你说想稳一点：「保」档是按统考名额和报录比挑的，不是按分数随手给的。`);
+  }
+  if (concerns.includes("跨考")) {
+    lines.push(`\n跨考提醒：408 是数据结构、计算机组成原理、操作系统、计算机网络四门合卷共 150 分，复习量要按四门算。`);
+  }
+  if (concerns.includes("数学基础")) {
+    lines.push(`\n数学：多数学校学硕考数学一、专硕考数学二，数学二不考概率论；具体科目以该校当年招生目录为准。`);
+  }
+
   lines.push(`\n每一条都写了「复试线 / 建议目标分 / 统考名额 / 单科线」，点进去还能看到来源公示文件。`);
   return lines.join("\n");
 }
@@ -153,7 +167,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   });
 
   const goalData = {
-    majorCode: filled.majorCode ?? "0812",
+    majorCode: resolveFamily(filled.majorCode, filled.degreePref),
     majorName: filled.majorName ?? "计算机科学与技术",
     degreeType:
       filled.degreePref === "PROFESSIONAL"

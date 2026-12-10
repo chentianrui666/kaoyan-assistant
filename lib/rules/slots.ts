@@ -85,11 +85,26 @@ function pickDegreePref(text: string): "ACADEMIC" | "PROFESSIONAL" | undefined {
   return undefined;
 }
 
+/**
+ * 把「专业大类 + 学位偏好」换算成基准库里的方向大类。
+ * 库里 0812 只放计算机学硕（081200/083500/083900），0854 只放计算机专硕
+ * （085404/085405/085410/085412），所以「想考专硕」必须切到 0854，
+ * 否则会拿学硕的线去回答想考专硕的人。
+ */
+export function resolveFamily(
+  majorCode?: string,
+  degreePref?: "ACADEMIC" | "PROFESSIONAL",
+): string {
+  if (!majorCode) return "0812";
+  if (majorCode === "0812" && degreePref === "PROFESSIONAL") return "0854";
+  return majorCode;
+}
+
 /** 学生自己讲的顾虑：只影响措辞，不参与分档与名额计算 */
 function pickConcerns(text: string): string[] {
   const hits: string[] = [];
   if (/跨考|转专业|跨专业/.test(text)) hits.push("跨考");
-  if (/数学(差|不好|弱)|数一|数二/.test(text)) hits.push("数学基础");
+  if (/数学(差|不好|弱|一般|不太行|拉胯)|数一|数二/.test(text)) hits.push("数学基础");
   if (/只想上岸|求稳|稳一点|保底/.test(text)) hits.push("求稳");
   if (/读博|科研|学术/.test(text)) hits.push("读博");
   if (/就业|工作|实习/.test(text)) hits.push("就业");
