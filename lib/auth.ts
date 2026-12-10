@@ -2,8 +2,9 @@ import { cookies } from "next/headers";
 import type { Student } from "@prisma/client";
 import { prisma } from "./db";
 import { fail } from "./api";
+import { TOKEN_COOKIE } from "./session";
 
-export const TOKEN_COOKIE = "ky_token";
+export { TOKEN_COOKIE };
 
 /**
  * 取同名 cookie 中的「最后一个」。

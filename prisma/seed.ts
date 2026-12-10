@@ -1,5 +1,6 @@
 import {
   PrismaClient,
+  AccountType,
   ConfirmerRole,
   DegreeType,
   GoalStatus,
@@ -309,6 +310,13 @@ async function seedDemoStudent() {
     data: {
       token: DEMO_TOKEN,
       nickname: "林晓",
+      // 登录改造后：演示账号自带一份「已登录」资料，isDemo 供 /api/demo/login 取账号
+      isDemo: true,
+      profileDone: true,
+      accountType: AccountType.STUDENT,
+      contactName: "林晓",
+      gradeLabel: "大三",
+      phone: "13800000000",
       school: "南京理工大学紫金学院",
       majorCode: "0812",
       majorName: "计算机科学与技术",
@@ -568,6 +576,27 @@ async function seedDemoStudent() {
   };
 }
 
+/** 演示公司账号：登录页切「我是公司」时可以用它看公司视角，也可以自己填 */
+async function seedDemoCompany() {
+  await prisma.student.create({
+    data: {
+      token: "demo-company-2026",
+      nickname: "青柠科技",
+      isDemo: false,
+      profileDone: true,
+      accountType: AccountType.COMPANY,
+      contactName: "王敏",
+      companyName: "青柠科技（南京）有限公司",
+      companyTitle: "校园招聘负责人",
+      companyEmail: "campus@qingning.example.com",
+      licenseNo: "91320100TEST0001XY",
+      proofName: "营业执照-青柠科技.pdf",
+      verifyStatus: "PENDING",
+      region: "南京",
+    },
+  });
+}
+
 async function main() {
   console.log("清理旧数据…");
   await prisma.quizAttempt.deleteMany();
@@ -593,6 +622,7 @@ async function main() {
   const kb = await seedKb();
   const quiz = await seedQuiz();
   const demo = await seedDemoStudent();
+  await seedDemoCompany();
 
   console.log(`基准库 ${benchmarks} 条 / 信息广场 ${resources} 条 / 资料 ${kb.docs} 篇 ${kb.chunks} 片 / 题库 ${quiz} 道`);
   console.log(`演示账号 token=${DEMO_TOKEN}，任务 ${demo.tasks} 条，梯度 ${demo.planItems} 条`);

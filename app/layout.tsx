@@ -3,9 +3,9 @@ import "./globals.css";
 import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
-  title: "研途 · 考研助手",
+  title: "学业规划助手",
   description:
-    "面向二本、民办院校学生的长周期考研管理：定方向、拆任务、留证据、出经历卡。",
+    "面向二本、民办院校学生的长周期学业规划：定方向、拆任务、留证据、出经历卡。",
 };
 
 export default function RootLayout({

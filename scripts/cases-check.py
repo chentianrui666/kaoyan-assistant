@@ -21,7 +21,8 @@ def new_token():
 def call(method, path, body=None, raw=None, ctype=None, token=None, headers=None):
     h = {}
     if token:
-        h["Cookie"] = "ky_token=" + token
+        # 登录改造后：应用层要求「已选身份」（ky_profile），脚本用直连 token 模拟已登录的学生
+        h["Cookie"] = "ky_token=" + token + "; ky_profile=1"
     if headers:
         h.update(headers)
     data = None
@@ -59,7 +60,9 @@ _OPENER = urllib.request.build_opener(_NoRedirect)
 
 
 def call_noredirect(path):
-    req = urllib.request.Request(BASE + path, headers={"Cookie": "ky_token=" + new_token()})
+    req = urllib.request.Request(
+        BASE + path, headers={"Cookie": "ky_token=" + new_token() + "; ky_profile=1"}
+    )
     try:
         with _OPENER.open(req, timeout=60) as r:
             return r.status, {}, dict(r.headers)
@@ -92,7 +95,7 @@ d2 = (j(body2) or {}).get("data") or {}
 mark("TC-01-2", d2.get("id") == d.get("id"), "同一 student id")
 
 s3, body3, _ = call("GET", "/api/profile")
-mark("TC-01-3", s3 in (200, 201), f"无 cookie 时 HTTP {s3}（允许匿名建号，不用 401）")
+mark("TC-01-3", s3 == 401 and "登录" in body3, f"未登录 HTTP {s3}（登录改造后先选身份，不再匿名建号）")
 
 ta, tb = new_token(), new_token()
 call("GET", "/api/profile", token=ta)

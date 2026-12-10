@@ -12,6 +12,109 @@ function daysToExam(examYear: number) {
   return Math.ceil((date.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
 }
 
+/** 公司首页：只展示「我是谁、认证到哪一步、还能做什么」，不做发布功能（正式版再做） */
+function CompanyHome({
+  student,
+}: {
+  student: {
+    companyName: string | null;
+    contactName: string | null;
+    companyTitle: string | null;
+    companyEmail: string | null;
+    licenseNo: string | null;
+    proofName: string | null;
+    verifyStatus: string;
+    nickname: string;
+  };
+}) {
+  const rows: Array<[string, string]> = [
+    ["公司名称", student.companyName ?? "未填"],
+    ["联系人", [student.contactName, student.companyTitle].filter(Boolean).join(" · ") || "未填"],
+    ["企业邮箱", student.companyEmail ?? "未填"],
+    ["统一社会信用代码", student.licenseNo ?? "未填"],
+    ["资质证明", student.proofName ?? "未上传"],
+  ];
+
+  return (
+    <main className="page page-narrow">
+      <section className="hero">
+        <div className="row between" style={{ marginBottom: 10 }}>
+          <span className="eyebrow">公司账号</span>
+          <span className="chip chip-warn">
+            {student.verifyStatus === "VERIFIED" ? "已核验" : "待核验（测试版不校验）"}
+          </span>
+        </div>
+        <h1 style={{ fontSize: 26 }}>{student.companyName ?? student.nickname}</h1>
+        <p>
+          这份资料只用于区分身份。发布赛事 / 课题组 / 实习信息、查看投递与确认记录，正式版开放；
+          现在可以先看信息广场和数据口径，判断要不要合作。
+        </p>
+      </section>
+
+      <section className="card card-pad">
+        <h2 className="section-title">账号资料</h2>
+        <div className="company-rows">
+          {rows.map(([k, v]) => (
+            <div className="company-row" key={k}>
+              <span className="muted">{k}</span>
+              <span>{v}</span>
+            </div>
+          ))}
+        </div>
+        <p className="muted" style={{ marginTop: 12, lineHeight: 1.8 }}>
+          测试版只记录证明文件名，没有真正上传与工商核验；正式版会接企业资质审核，
+          核验通过后公司名会显示在发布的每一条信息上。
+        </p>
+      </section>
+
+      <section className="stat-grid" style={{ marginTop: 14 }}>
+        <div className="stat">
+          <div className="stat-label">可发布类型</div>
+          <div className="stat-value" style={{ fontSize: 18 }}>
+            赛事 / 课题 / 实习
+          </div>
+          <div className="stat-hint">对应信息广场的三个标签</div>
+        </div>
+        <div className="stat">
+          <div className="stat-label">学生侧数据口径</div>
+          <div className="stat-value" style={{ fontSize: 18 }}>
+            2026 公示
+          </div>
+          <div className="stat-hint">每条复试线可点开来源</div>
+        </div>
+        <div className="stat">
+          <div className="stat-label">发布功能</div>
+          <div className="stat-value" style={{ fontSize: 18 }}>
+            未开放
+          </div>
+          <div className="stat-hint">当前为测试版，无写入入口</div>
+        </div>
+        <div className="stat">
+          <div className="stat-label">资料库</div>
+          <div className="stat-value" style={{ fontSize: 18 }}>
+            <Link href="/library" style={{ textDecoration: "underline" }}>
+              去查看
+            </Link>
+          </div>
+          <div className="stat-hint">只读，不改动内容</div>
+        </div>
+      </section>
+
+      <div className="row" style={{ gap: 10, marginTop: 16, flexWrap: "wrap" }}>
+        <Link className="btn btn-primary" href="/plaza">
+          看信息广场 →
+        </Link>
+        <Link className="btn" href="/library">
+          看资料库
+        </Link>
+        <a className="btn btn-ghost" href="/api/auth/logout">
+          退出登录
+        </a>
+      </div>
+    </main>
+  );
+}
+
 function DbDown() {
   return (
     <main className="page page-narrow">
@@ -37,6 +140,9 @@ npm run db:seed`}
 export default async function HomePage() {
   const student = await pageStudent();
   if (!student) return <DbDown />;
+
+  // 公司账号走另一套首页：给学生看的是规划，给公司看的是「能发布什么、当前状态」
+  if (student.accountType === "COMPANY") return <CompanyHome student={student} />;
 
   const [goal, tasks, card, resources, health] = await Promise.all([
     prisma.goal.findFirst({

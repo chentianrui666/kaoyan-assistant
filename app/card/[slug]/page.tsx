@@ -46,7 +46,7 @@ export default async function CardPage({
 
       <article className="share-card">
         <div className="share-head">
-          <div className="share-mark">研途 · 可核验经历卡</div>
+          <div className="share-mark">学业规划助手 · 可核验经历卡</div>
           <h1 className="share-title">{card.title}</h1>
           <p style={{ marginTop: 8, fontSize: 13, lineHeight: 1.8, color: "var(--ink-2)" }}>
             {card.summary}
@@ -89,7 +89,7 @@ export default async function CardPage({
           </div>
           <div style={{ marginTop: 6 }}>
             本卡只收录「有交付物 + 有对方确认」的记录，未确认的不计入。
-            确认信息由学生提交，标注「待回访核验」；如需核实，请联系研途管理员调取原始材料。
+            确认信息由学生提交，标注「待回访核验」；如需核实，请联系学业规划助手管理员调取原始材料。
           </div>
         </div>
       </article>

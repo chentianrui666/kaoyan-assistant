@@ -9,7 +9,7 @@
 | --- | --- | --- | --- | --- |
 | TC-01-1 | 正例 | 无 cookie | 首次访问 `/` | 生成 `ky_token` cookie（UUID），数据库新增一条 Student，昵称「同学」 |
 | TC-01-2 | 正例 | 已有 cookie | 刷新页面 | 同一 Student，不新增记录 |
-| TC-01-3 | 反例 | 无 cookie | 请求 `/api/profile` 不带 token 也不带头 | 服务端自建身份并返回 200，不返回 401（MVP 无登录，允许匿名建号） |
+| TC-01-3 | 反例 | 无 cookie | 请求 `/api/profile` 不带 token 也不带头 | 返回 401 且提示先去 `/login` 选身份（登录改造后不再匿名建号；`x-session-token` 头仍可直连） |
 | TC-01-4 | 反例 | 有 A 的 cookie | 请求头伪造 `x-session-token: B` | 以 B 为准，A 的数据不可见 |
 
 ## FR-02 首页唯一下一步

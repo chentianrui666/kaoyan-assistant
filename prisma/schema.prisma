@@ -75,6 +75,13 @@ enum ResourceKind {
   INTERNSHIP  // 实习
 }
 
+/// 账号类型。测试版只有「学生 / 公司」两种，登录页二选一；
+/// 公司资质证明当前只存文件名，不做 OCR 与工商核验（Phase 2 再接）。
+enum AccountType {
+  STUDENT
+  COMPANY
+}
+
 /// 对话阶段。决定 Agent 的 system prompt 与可调用的工具集。
 enum AgentStage {
   ORIENTATION // 定方向：问年级/专业/绩点/地区，产出梯度表
@@ -110,6 +117,23 @@ model Student {
   region    String?  // 常驻地区，用于筛本地赛事与实习
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
+
+  // ---------- 登录 / 账号（测试版：填了就能进，不做真实校验） ----------
+  accountType  AccountType @default(STUDENT) @map("account_type")
+  /// 登录页是否走完过一次表单。false = 匿名访客，前端一律先跳 /login。
+  profileDone  Boolean     @default(false) @map("profile_done")
+  contactName  String?     @map("contact_name") // 学生姓名 / 公司联系人
+  phone        String?
+  gradeLabel   String?     @map("grade_label") // 大三 / 大四 / 往届
+  targetMajor  String?     @map("target_major") // 想考的专业方向（自由填写，用于开场提示）
+  companyName  String?     @map("company_name")
+  companyTitle String?     @map("company_title") // 职务，如 HR / 招聘经理
+  companyEmail String?     @map("company_email")
+  licenseNo    String?     @map("license_no") // 统一社会信用代码（测试版不校验）
+  proofName    String?     @map("proof_name") // 资质证明文件名（测试版只记名字）
+  verifyStatus String      @default("UNVERIFIED") @map("verify_status") // UNVERIFIED / PENDING / VERIFIED
+  /// 种子演示账号标记：/api/demo/login 靠它取账号，不再硬编码 token。
+  isDemo       Boolean     @default(false) @map("is_demo")
 
   goals    Goal[]
   tasks    Task[]

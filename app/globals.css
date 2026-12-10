@@ -934,7 +934,10 @@ code, .mono {
     padding: 6px 8px;
     font-size: 12.5px;
   }
-  .nav-demo .nav-link {
+  .nav-account {
+    gap: 2px;
+  }
+  .nav-account .nav-link {
     padding: 5px 8px;
     font-size: 12px;
     white-space: nowrap;
@@ -1047,4 +1050,259 @@ code, .mono {
  */
 #nl-badge-frame {
   display: none !important;
+}
+
+/* ---------- 登录页（学生 / 公司） ---------- */
+
+.login-shell {
+  min-height: 100vh;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 48px 24px;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 52px;
+  align-items: center;
+}
+
+.login-intro {
+  padding: 8px 0;
+}
+
+.login-title {
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.32;
+  letter-spacing: -0.01em;
+  margin: 26px 0 16px;
+}
+
+.login-sub {
+  font-size: 13.5px;
+  line-height: 1.95;
+  color: var(--ink-2);
+  max-width: 34em;
+}
+
+.login-points {
+  list-style: none;
+  padding: 0;
+  margin: 28px 0 0;
+}
+
+.login-points li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--ink-2);
+  margin-bottom: 13px;
+}
+
+.login-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand);
+  margin-top: 8px;
+  flex: none;
+}
+
+.login-foot {
+  margin-top: 30px;
+}
+
+.login-panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 26px 26px 22px;
+  box-shadow: 0 1px 2px rgba(27, 31, 29, 0.04), 0 18px 40px -28px rgba(27, 31, 29, 0.35);
+}
+
+.login-panel-head h2 {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.login-panel-head p {
+  margin-top: 6px;
+  line-height: 1.7;
+}
+
+.login-card {
+  margin-top: 18px;
+}
+
+.login-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #f2f4ef;
+}
+
+.login-tab {
+  height: 34px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.login-tab[data-active="true"] {
+  background: #fff;
+  color: var(--brand-deep);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(27, 31, 29, 0.08);
+}
+
+.login-form {
+  display: grid;
+  gap: 13px;
+  margin-top: 18px;
+}
+
+.login-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.req {
+  color: var(--danger);
+}
+
+.login-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  background: #fafbf7;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.login-file:hover {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.login-file input[type="file"] {
+  display: none;
+}
+
+.login-file-btn {
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--line-strong);
+  background: #fff;
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+
+.login-file-name {
+  font-size: 12px;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.login-submit {
+  width: 100%;
+  height: 42px;
+  font-size: 14px;
+  margin-top: 2px;
+}
+
+/* 登录页不显示顶栏与底栏导航，所以单独处理窄屏 */
+@media (max-width: 860px) {
+  .login-shell {
+    grid-template-columns: 1fr;
+    gap: 22px;
+    padding: 26px 16px 40px;
+    align-items: start;
+  }
+  .login-title {
+    font-size: 26px;
+    margin: 18px 0 12px;
+  }
+  .login-points {
+    margin-top: 18px;
+  }
+  .login-points li {
+    font-size: 12px;
+  }
+  .login-panel {
+    padding: 20px 18px 18px;
+    border-radius: 16px;
+  }
+}
+
+@media (max-width: 430px) {
+  .login-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- 顶栏账号区 + 公司资料表 ---------- */
+
+.nav-account {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.company-rows {
+  display: grid;
+  gap: 0;
+  margin-top: 10px;
+}
+
+.company-row {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.company-row:last-child {
+  border-bottom: 0;
+}
+
+.company-row span:last-child {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .company-row {
+    grid-template-columns: 110px 1fr;
+    gap: 8px;
+    font-size: 12.5px;
+  }
+}
+
+.login-resume {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f7f9f4;
 }

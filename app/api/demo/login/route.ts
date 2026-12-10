@@ -1,23 +1,27 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { COOKIE_OPTS, PROFILE_COOKIE, ROLE_COOKIE, TOKEN_COOKIE } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-const DEMO_TOKEN = "demo-token-2026";
-
-/** 演示用：一键切到有完整数据的账号，省得现场聊四轮 */
+/**
+ * 内部测试入口（界面上已经不再展示「演示账号」）：
+ * 把浏览器切到种子里的演示学生「林晓」，供 check:cases / check:chain / 截图脚本复用同一份数据。
+ * 账号靠 students.is_demo 标记取，不在代码里写死 token。
+ */
 export async function GET(req: Request) {
-  const student = await prisma.student.findUnique({ where: { token: DEMO_TOKEN } });
-  const res = NextResponse.redirect(new URL(student ? "/" : "/?demo=missing", req.url));
-  if (student) {
-    // 先清掉 middleware 下发的那份匿名 cookie，避免同名 cookie 并存时认错人
-    res.cookies.delete("ky_token");
-    res.cookies.set("ky_token", DEMO_TOKEN, {
-      path: "/",
-      httpOnly: false,
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 7,
-    });
+  const demo = await prisma.student
+    .findFirst({ where: { isDemo: true }, orderBy: { createdAt: "asc" } })
+    .catch(() => null);
+
+  if (!demo) {
+    // 没跑过 db:seed 就直接回登录页，别把一个空身份塞进 cookie
+    return NextResponse.redirect(new URL("/login", req.url));
   }
+
+  const res = NextResponse.redirect(new URL("/", req.url));
+  res.cookies.set(TOKEN_COOKIE, demo.token, COOKIE_OPTS);
+  res.cookies.set(PROFILE_COOKIE, "1", COOKIE_OPTS);
+  res.cookies.set(ROLE_COOKIE, demo.accountType, COOKIE_OPTS);
   return res;
 }

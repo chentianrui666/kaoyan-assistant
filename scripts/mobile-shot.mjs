@@ -30,6 +30,11 @@ function send(method, params = {}) {
   });
 }
 
+// CLEAN_COOKIES=1：清掉该浏览器已存的登录态，截「第一次来」的样子
+if (process.env.CLEAN_COOKIES) {
+  await send("Network.enable");
+  await send("Network.clearBrowserCookies");
+}
 await send("Emulation.setDeviceMetricsOverride", {
   width,
   height,
@@ -42,8 +47,26 @@ if (process.env.DEMO_LOGIN) {
   await send("Page.navigate", { url: BASE + "/api/demo/login" });
   await new Promise((r) => setTimeout(r, 2000));
 }
+// COMPANY_LOGIN=1：在 /login 用接口登录成公司账号，再截目标页
+if (process.env.COMPANY_LOGIN) {
+  await send("Page.navigate", { url: BASE + "/login" });
+  await new Promise((r) => setTimeout(r, 1500));
+  await send("Runtime.evaluate", {
+    awaitPromise: true,
+    expression: `fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({role:"COMPANY",companyName:"青柠科技（南京）有限公司",contactName:"王敏",companyTitle:"校园招聘负责人",companyEmail:"campus@qingning.example.com",licenseNo:"91320100TEST0001XY",proofName:"营业执照-青柠科技.pdf"})}).then(r=>r.status)`,
+  });
+  await new Promise((r) => setTimeout(r, 800));
+}
 await send("Page.navigate", { url: BASE + path });
 await new Promise((r) => setTimeout(r, 3500));
+
+// TAB_COMPANY=1：登录页切到「我是公司」再看公司要填什么
+if (process.env.TAB_COMPANY) {
+  await send("Runtime.evaluate", {
+    expression: `document.querySelectorAll(".login-tab")[1]?.click()`,
+  });
+  await new Promise((r) => setTimeout(r, 600));
+}
 
 const expr = `(() => {
   const W = document.documentElement.clientWidth;

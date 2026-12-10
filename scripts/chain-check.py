@@ -6,7 +6,7 @@ TOKEN = "chain-" + uuid.uuid4().hex[:8]
 def call(method, path, body=None, raw=None, ctype=None):
     url = BASE + path
     data = None
-    headers = {"Cookie": "ky_token=" + TOKEN}
+    headers = {"Cookie": "ky_token=" + TOKEN + "; ky_profile=1"}
     if raw is not None:
         data = raw
         headers["Content-Type"] = ctype
