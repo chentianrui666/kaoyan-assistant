@@ -51,6 +51,15 @@ def mark(cid, ok, note="", skip=False):
     rows.append((cid, "SKIP" if skip else ("PASS" if ok else "FAIL"), note))
 
 
+def hget(headers, name):
+    """Node 会把自定义响应头写成小写，urllib 拿到的 key 就跟着变，这里统一按不区分大小写取。"""
+    want = name.lower()
+    for k, v in headers.items():
+        if k.lower() == want:
+            return v
+    return ""
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -355,6 +364,38 @@ mark("TC-17-7", s == 404, f"越权删他人奖惩 HTTP {s}")
 s, t, _ = call("DELETE", "/api/records/" + str(rec.get("id")), token=t9)
 s2, t2, _ = call("GET", proof_url or "/api/proofs/none", token=None)
 mark("TC-17-8", s == 200 and s2 == 404, f"删除后材料失效 HTTP {s2}")
+
+# ---------------- 一键导出（v3.2）：排版、绝对链接、缓存头、空账号、公司账号 ----------------
+t10 = new_token()
+post_record(title="全国大学生数学建模竞赛 省级二等奖", day="2025-11-08", tok=t10)
+post_record(title="宿舍晚归 通报批评", day="2024-11-05", kind="PENALTY", tok=t10)
+
+s, t, hd = call("GET", "/api/records/export?format=html", token=t10)
+mark("TC-18-1", s == 200 and "奖惩情况一览" in t and "省级二等奖" in t and "通报批评" in t,
+     f"打印版 HTTP {s}")
+mark("TC-18-2", "@page" in t and "size:A4" in t and "一、获奖与荣誉" in t and "二、处分与通报" in t,
+     "A4 版心 + 奖/惩两分区")
+mark("TC-18-3", (BASE + "/api/proofs/") in t, "材料链接拼成绝对地址")
+mark("TC-18-4",
+     "no-store" in hget(hd, "cache-control") and hget(hd, "x-robots-tag") == "noindex",
+     f"敏感文档不缓存不收录 HTTP {s}")
+
+s, t, hd = call("GET", "/api/records/export?format=md&download=1", token=t10)
+mark("TC-18-5",
+     s == 200 and "attachment" in hget(hd, "content-disposition")
+     and hget(hd, "content-type").startswith("text/markdown") and "| 姓名 |" in t,
+     f"Markdown HTTP {s}")
+
+s, t, _ = call("GET", "/api/records/export?format=html", token=new_token())
+mark("TC-18-6", s == 200 and "还没有录入奖惩记录" in t, f"空账号导出 HTTP {s}")
+
+s, t, _ = call("GET", "/api/records/export?format=html", token=None)
+mark("TC-18-7", s == 401, f"未登录 HTTP {s}")
+
+t11 = new_token()
+call("POST", "/api/auth/login", {"role": "COMPANY", "companyName": "测试公司", "contactName": "王经理"}, token=t11)
+s, t, _ = call("GET", "/api/records/export?format=html", token=t11)
+mark("TC-18-8", s == 400, f"公司账号无奖惩 HTTP {s}")
 
 order = sorted(rows, key=lambda r: r[0])
 seen = {}

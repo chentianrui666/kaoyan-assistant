@@ -111,6 +111,15 @@ export function RecordBoard({
     }
   }
 
+  /**
+   * 一键导出：新标签页打开 A4 打印版并直接弹打印框，浏览器「另存为 PDF」即可交付。
+   * 不做前端拼字符串 —— 排版在服务端生成，样式与数据同一份，导出的和页面看到的一致。
+   */
+  function exportAll() {
+    if (!items.length) return;
+    window.open("/api/records/export?format=html&print=1", "_blank", "noopener,noreferrer");
+  }
+
   async function remove(id: string) {
     if (armed !== id) {
       setArmed(id);
@@ -144,9 +153,22 @@ export function RecordBoard({
             标注「本人上传 · 待回访核验」，不写成已核验。
           </p>
         </div>
-        <div className="row" style={{ gap: 6, alignItems: "center" }}>
+        <div className="row" style={{ gap: 6, alignItems: "center", flexWrap: "wrap" }}>
           <span className="chip chip-brand">奖 {awards}</span>
           <span className="chip chip-warn">惩 {penalties}</span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={!ready || items.length === 0}
+            title={
+              items.length === 0
+                ? "先添加一条奖惩，才有内容可导出"
+                : "导出 A4 打印版：打开即弹打印，选「另存为 PDF」即可"
+            }
+            onClick={exportAll}
+          >
+            一键导出
+          </button>
           <button
             type="button"
             className={`btn btn-sm ${open ? "" : "btn-primary"}`}
@@ -159,6 +181,13 @@ export function RecordBoard({
           </button>
         </div>
       </div>
+
+      {items.length > 0 ? (
+        <p className="muted" style={{ marginTop: 6, lineHeight: 1.7 }}>
+          一键导出为 A4 打印版（姓名 / 学校 / 概览 + 获奖、处分分区 + 材料链接），打开即弹打印，
+          选「另存为 PDF」即可；文档里还能下载 Markdown 继续改。
+        </p>
+      ) : null}
 
       {!ready ? (
         <p className="notice notice-warn" style={{ marginTop: 12 }}>

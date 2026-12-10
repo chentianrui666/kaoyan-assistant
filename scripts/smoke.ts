@@ -191,6 +191,44 @@ async function main() {
   const list = await api("/api/records");
   check("奖惩：榜单里能读回这条", (list.json?.data?.items ?? []).length === 1, `count=${(list.json?.data?.items ?? []).length}`);
 
+  // 一键导出：排版、绝对链接、缓存头、空账号
+  const expRes = await fetch(`${BASE}/api/records/export?format=html`, {
+    headers: { "x-session-token": token },
+  });
+  const expHtml = await expRes.text();
+  check(
+    "导出：一键导出返回 A4 打印版",
+    expRes.status === 200 && expHtml.includes("奖惩情况一览") && expHtml.includes("省级二等奖（冒烟）"),
+    `status=${expRes.status}`,
+  );
+  check("导出：有版心与奖/惩分区", expHtml.includes("@page") && expHtml.includes("一、获奖与荣誉"));
+  check("导出：材料链接拼成绝对地址", expHtml.includes(`${BASE}/api/proofs/`));
+  check(
+    "导出：私有缓存且不收进搜索引擎",
+    (expRes.headers.get("cache-control") ?? "").includes("no-store") &&
+      expRes.headers.get("x-robots-tag") === "noindex",
+    `${expRes.headers.get("cache-control")} / ${expRes.headers.get("x-robots-tag")}`,
+  );
+  const expMd = await fetch(`${BASE}/api/records/export?format=md&download=1`, {
+    headers: { "x-session-token": token },
+  });
+  check(
+    "导出：Markdown 以附件下载",
+    expMd.status === 200 &&
+      (expMd.headers.get("content-disposition") ?? "").includes("attachment") &&
+      (expMd.headers.get("content-type") ?? "").startsWith("text/markdown"),
+    `status=${expMd.status}`,
+  );
+  const expEmpty = await fetch(`${BASE}/api/records/export?format=html`, {
+    headers: { "x-session-token": `smoke-empty-${Math.random().toString(36).slice(2, 8)}` },
+  });
+  const expEmptyHtml = await expEmpty.text();
+  check(
+    "导出：没有记录也能导出（写明没录入）",
+    expEmpty.status === 200 && expEmptyHtml.includes("还没有录入奖惩记录"),
+    `status=${expEmpty.status}`,
+  );
+
   const cardRes = await api("/api/cards/generate", { method: "POST", body: "{}" });
   const cardSlug = cardRes.json?.data?.shareSlug;
   const cardRead = await fetch(`${BASE}/api/cards/${cardSlug}`);

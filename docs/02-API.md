@@ -139,8 +139,9 @@ MVP 只限模型相关端点，Redis 计数，滑动窗口：
 | 20 | POST | `/api/records` | 上传奖惩记录 + 材料（multipart） | 否 |
 | 21 | DELETE | `/api/records/:id` | 删除我的奖惩（材料级联删） | 否 |
 | 22 | GET | `/api/proofs/:key` | 材料查验链接（公开，凭随机键） | 否 |
+| 23 | GET | `/api/records/export` | 一键导出奖惩（A4 打印版 HTML / Markdown） | 否 |
 
-22 个端点，6 个资源。**先做完 1–7、9–11、15、16 这 11 个就能演示**，其余是加分项。
+23 个端点，6 个资源。**先做完 1–7、9–11、15、16 这 11 个就能演示**，其余是加分项。
 
 ---
 
@@ -565,6 +566,60 @@ const rows = await prisma.$queryRaw`
 `items` 的语义是「有交付物 + 有对方确认」，`records` 的语义是「本人上传的材料」。
 两者可信度不同，接口与界面都分开返回、分开标注（`recordsNote` 明写「待回访核验」），
 不合并成一个数组，避免把最弱的证据标成最强的。
+
+### 2.10 奖惩一键导出（v3.2）
+
+#### `GET /api/records/export`
+
+| 参数 | 默认 | 说明 |
+|---|---|---|
+| `format` | `html` | `html` = A4 打印版；`md` = Markdown |
+| `print` | — | `1`：页面加载后自动弹打印框（「一键导出」按钮走这条） |
+| `download` | — | `1`：改用 `Content-Disposition: attachment` 下载 |
+
+返回的不是 JSON，而是文档本身（`text/html` 或 `text/markdown`）。响应头固定带：
+
+```
+Cache-Control: private, no-store      ← 含姓名与联系方式，不进共享缓存
+X-Robots-Tag: noindex                 ← 不被收录
+X-Content-Type-Options: nosniff
+Content-Disposition: inline; filename="records.html"; filename*=UTF-8''奖惩一览-张三-20261210.html
+```
+
+文档结构（HTML 版）：
+
+```
+奖惩情况一览                       ← 标题
+信息表：姓名 / 学校 / 年级 / 专业 / 联系方式 / 导出时间
+概　览：概述 + 条数 / 级别分布 + 概述来源（助手 or 规则）
+一、获奖与荣誉（N 条）              ← 每条：序号、名称、待回访核验角标、级别·单位·时间·编号、说明、材料链接
+二、处分与通报（N 条）
+页脚：可信度说明 / 用途说明（含联系方式，勿公开） / 生成信息
+```
+
+| 情况 | 行为 |
+|---|---|
+| 没有记录 | 200，概览写「还没有录入奖惩记录。」，两个分区写「无。」 |
+| 公司账号 | 400 `INVALID_ARGUMENT` |
+| 未登录 | 401（中间件拦） |
+| 奖惩表未迁移 | 503 `UNSUPPORTED` |
+| 有模型 Key 且概述过事实校验 | 概览由助手写，页脚标「概述由助手根据下列条目生成」 |
+| 无 Key / 超时 / 数字或级别对不上条目 | 回退规则统计，页脚标「概述由规则按条目统计生成」 |
+
+#### 为什么不直接返回 PDF
+
+Serverless 里渲染中文 PDF 要么装 puppeteer（几十 MB、冷启动十几秒），要么塞字体包，都会把部署搞脆。
+A4 版心（`@page { size:A4 }`）+ `@media print` 交给浏览器，用户「另存为 PDF」得到的就是矢量 PDF，
+字可选、可复制，也不会出现中文乱码。
+
+#### 排版实现
+
+`lib/records-export.ts` 是纯函数（不 import prisma、不读 headers）：`statsOf` → `ruleOverview` →
+`buildExportModel` → `renderExportHtml` / `renderExportMarkdown`。
+标题、日期、编号一律做 HTML 转义；条目与材料链接原样输出，不做措辞加工。
+
+`lib/records-ai.ts` 只产出「概述 + 递交提醒」，并在返回后校验：
+数字必须出现在事实集合（条数、级别计数、条目日期）里，出现的级别词必须确有对应条目，否则整段丢弃。
 
 ---
 

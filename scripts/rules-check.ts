@@ -8,6 +8,9 @@ import { buildPlan, tierOf } from "../lib/rules/plan";
 import { tasksForPlan } from "../lib/rules/tasks";
 import { buildCard } from "../lib/rules/card";
 import { resolveFamily } from "../lib/rules/slots";
+import type { RecordView } from "../lib/records";
+import { buildExportModel, renderExportHtml, renderExportMarkdown, ruleOverview, statsOf } from "../lib/records-export";
+import { factsHold } from "../lib/records-ai";
 
 let pass = 0;
 let total = 0;
@@ -162,6 +165,68 @@ check("TC-04-15 没说学位保持 0812", resolveFamily("0812") === "0812", reso
 check("TC-04-16 机械不受学位偏好影响", resolveFamily("0802", "PROFESSIONAL") === "0802", resolveFamily("0802", "PROFESSIONAL"));
 
 check("TC-04-13 空库不编院校", [emptyPlan.tiers.REACH, emptyPlan.tiers.MATCH, emptyPlan.tiers.SAFE].every((t) => t.length === 0));
+
+// ---------------------------------------------------------------------------
+// TC-18 奖惩导出排版（纯函数，不连库、不联网）
+// ---------------------------------------------------------------------------
+const rv = (over: Partial<RecordView>): RecordView => ({
+  id: Math.random().toString(36).slice(2),
+  kind: "AWARD",
+  title: "省级二等奖",
+  issuer: "学会",
+  level: "省级",
+  occurredOn: "2025-11-08",
+  certNo: null,
+  summary: null,
+  source: "SELF_UPLOAD",
+  createdAt: "2025-11-09T00:00:00.000Z",
+  files: [],
+  ...over,
+});
+
+const exportItems = [
+  rv({ id: "a1", title: "数模省二", level: "省级" }),
+  rv({ id: "a2", title: "一等奖学金", level: "校级", occurredOn: "2024-11-20" }),
+  rv({ id: "p1", kind: "PENALTY", title: "宿舍晚归 通报批评", level: "院级", occurredOn: "2024-11-05" }),
+];
+const exportStats = statsOf(exportItems);
+check("TC-18-1 统计按奖/惩分开计数", exportStats.total === 3 && exportStats.awards === 2 && exportStats.penalties === 1, `${exportStats.awards}/${exportStats.penalties}`);
+check("TC-18-2 级别按国家级→院级排序", exportStats.byLevel.map((l) => l.level).join(",") === "省级,校级", exportStats.byLevel.map((l) => l.level).join(","));
+check("TC-18-3 规则概览只用加减法", ruleOverview(exportStats).includes("共 3 条") && ruleOverview(exportStats).includes("获奖与荣誉 2 项"), ruleOverview(exportStats).slice(0, 30));
+check("TC-18-4 空列表概览不编内容", ruleOverview(statsOf([])) === "还没有录入奖惩记录。");
+
+const exportModel = buildExportModel({
+  profile: { name: "张三", school: "南京理工大学", major: "计算机", grade: "大三", phone: "13800000000" },
+  items: exportItems,
+  narrative: { overview: ruleOverview(exportStats), tip: null, source: "rule" },
+  origin: "http://127.0.0.1:3000",
+  now: new Date("2026-12-10T09:30:00"),
+});
+const html = renderExportHtml(exportModel);
+check("TC-18-5 打印版含 A4 版心与分区", html.includes("@page") && html.includes("一、获奖与荣誉") && html.includes("二、处分与通报"));
+check("TC-18-6 打印时隐藏工具栏", html.includes("@media print") && html.includes(".bar { display:none"));
+check("TC-18-7 文件名带姓名与日期", exportModel.fileBase === "奖惩一览-张三-20261210", exportModel.fileBase);
+
+const xss = renderExportHtml(
+  buildExportModel({
+    profile: { name: "李四", school: null, major: null, grade: null, phone: null },
+    items: [rv({ title: `<img src=x onerror="alert(1)">`, summary: `<b>粗体</b>` })],
+    narrative: { overview: "规则概述", tip: null, source: "rule" },
+    origin: "http://x.test",
+  }),
+);
+check(
+  "TC-18-8 条目标题做转义，不注入标签",
+  xss.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;") && !xss.includes("<img src=x"),
+);
+
+const md = renderExportMarkdown(exportModel);
+check("TC-18-9 Markdown 带表格与材料链接区", md.includes("| 姓名 | 张三 |") && md.includes("## 一、获奖与荣誉") && md.includes("## 二、处分与通报"));
+
+const allowed = new Set(["3", "2", "1", "2025", "2024", "11", "8", "20", "5"]);
+check("TC-18-10 有国家级字样但没国家级奖项 → 判为编造", !factsHold("荣获国家级一等奖 2 项", exportStats, allowed));
+check("TC-18-11 出现事实之外的数字 → 判为编造", !factsHold("累计获奖 9 项", exportStats, allowed));
+check("TC-18-12 只用事实数字的概述可通过", factsHold("共 3 条记录，获奖 2 项、处分 1 项。", exportStats, allowed));
 
 console.log(`\n通过 ${pass} / ${total}`);
 process.exit(pass === total ? 0 : 1);
