@@ -52,7 +52,9 @@ function baseUrl() {
 }
 
 export function modelName() {
-  return (process.env.LLM_MODEL || "deepseek-chat").trim();
+  // 兜底名必须是当前有效的模型：DeepSeek 已于 2026-07-24 下线 deepseek-chat / deepseek-reasoner，
+  // 现在叫 deepseek-flash。配了 Key 却漏配 LLM_MODEL 时，旧名会直接 400 再静默降级到规则模式。
+  return (process.env.LLM_MODEL || "deepseek-flash").trim();
 }
 
 function timeoutOf(ms?: number) {

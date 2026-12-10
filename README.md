@@ -94,8 +94,12 @@ npm run dev
 ```
 LLM_API_KEY=...            # 智谱 GLM 或任何 OpenAI 兼容网关的 Key
 LLM_BASE_URL=https://open.bigmodel.cn/api/paas/v4
-LLM_MODEL=glm-4-flash
+LLM_MODEL=glm-4.7-flash
 ```
+
+Key 是服务商控制台里建的一串凭证，等同密码，只放环境变量。花不花钱看你在哪申请：智谱 Flash 系列
+（`glm-4.7-flash` / `glm-4.5-flash`）当前标价 0 元，注册即可用；DeepSeek `deepseek-flash` 按量计费，
+一次对话约 1 分钱。两者都只改上面三行，不拿 Key 就等于一直用免费规则模式。
 
 接上之后，`/direction` 的回答会由模型自己决定查什么：查院校库、比两所学校、算某校要求、算梯度表、查资料库，
 最多 4 轮；分数仍只从 `benchmarks` 取，回答里出现的、数据里没有的分数会被标注「这是我推的」。

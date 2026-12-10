@@ -651,7 +651,7 @@ event: done
 data: {
   "messageId": "cm9",
   "degraded": false,
-  "modelUsed": "glm-4-flash",
+  "modelUsed": "glm-4.7-flash",
   "latencyMs": 1840,
   "trace": ["读了你的档案", "比了 2 所学校"],
   "planReady": false,
@@ -664,6 +664,7 @@ data: {
 - `trace`：本轮按顺序调过哪些工具，前端直接显示成一行「它做了：…」，也随消息落库（`agent_messages.tool_calls`）。
 - `unverified`：回答里出现、但工具数据里没有的分数。非空表示这段是推的，正文末尾会附一句提醒。
 - `modelUsed` 为 `null` + `degraded: true` 表示全程规则引擎（没配 Key 或模型超时），前端必须显示「规则模式」。
+- `modelUsed` 取自 `LLM_MODEL`，兜底默认是 `deepseek-flash`。模型名必须是现役的：DeepSeek 的 `deepseek-chat` / `deepseek-reasoner` 已于 2026-07-24 下线，填旧名会被服务端判 400，随后静默降级（`degraded: true`），表现为「配了 Key 却还是规则模式」。
 
 错误时：
 
