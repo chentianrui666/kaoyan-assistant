@@ -664,7 +664,7 @@ data: {
 - `trace`：本轮按顺序调过哪些工具，前端直接显示成一行「它做了：…」，也随消息落库（`agent_messages.tool_calls`）。
 - `unverified`：回答里出现、但工具数据里没有的分数。非空表示这段是推的，正文末尾会附一句提醒。
 - `modelUsed` 为 `null` + `degraded: true` 表示全程规则引擎（没配 Key 或模型超时），前端必须显示「规则模式」。
-- `modelUsed` 取自 `LLM_MODEL`，兜底默认是 `deepseek-flash`。模型名必须是现役的：DeepSeek 的 `deepseek-chat` / `deepseek-reasoner` 已于 2026-07-24 下线，填旧名会被服务端判 400，随后静默降级（`degraded: true`），表现为「配了 Key 却还是规则模式」。
+- `modelUsed` 取自 `LLM_MODEL`，兜底默认是 `deepseek-flash`。模型名必须是官方在列的：DeepSeek 现在只有 `deepseek-flash` / `deepseek-v4-pro`（`deepseek-chat` 仍被当作兼容别名映射到 flash，实测 200，但不在文档中，随时可能失效；`deepseek-reasoner` 已不再单独提供）。填了不存在的名字会被判 400 并静默降级（`degraded: true`），表现为「配了 Key 却还是规则模式」。
 
 错误时：
 
